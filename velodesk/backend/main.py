@@ -32,7 +32,7 @@ from .services.ai_coach import AICoachService
 from .services.training_science import (
     calculate_pmc, fit_critical_power, build_power_curve,
     merge_power_curves, POWER_CURVE_DURATIONS, get_power_zones,
-    normalize_intervals, resolve_intervals_to_watts,
+    normalize_intervals, resolve_intervals_to_watts, intervals_to_watts,
 )
 from .services.gemeente_service import GemeenteService
 from .services.ride_analysis import DEFAULT_W_PRIME, analyse_ride, compute_quick_stats
@@ -298,6 +298,7 @@ async def list_workout_library(
     q: str = None,
     db: AsyncSession = Depends(get_db),
 ):
+    ftp = await get_current_ftp(db)
     query = select(WorkoutLibrary).order_by(
         WorkoutLibrary.imported_at.desc(), WorkoutLibrary.id.desc()
     )
@@ -317,7 +318,7 @@ async def list_workout_library(
             "workout_type": w.workout_type,
             "rating": w.rating,
             "estimated_duration_s": w.estimated_duration_s,
-            "intervals": w.intervals,
+            "intervals": intervals_to_watts(w.intervals, ftp),
             "times_used": w.times_used,
             "imported_at": w.imported_at.isoformat() if w.imported_at else None,
             "last_synced_at": w.last_synced_at.isoformat() if w.last_synced_at else None,
@@ -2391,6 +2392,7 @@ async def get_planned_workouts(
     to_date: str = None,
     db: AsyncSession = Depends(get_db),
 ):
+    ftp = await get_current_ftp(db)
     query = select(PlannedWorkout).order_by(PlannedWorkout.date)
     if from_date:
         query = query.where(PlannedWorkout.date >= datetime.fromisoformat(from_date))
@@ -2408,7 +2410,7 @@ async def get_planned_workouts(
             "target_tss": w.target_tss,
             "target_duration_minutes": w.target_duration_minutes,
             "target_if": w.target_if,
-            "intervals": w.intervals,
+            "intervals": intervals_to_watts(w.intervals, ftp),
             "exported_to_garmin": w.exported_to_garmin,
             "garmin_workout_id": w.garmin_workout_id,
             "completed": w.completed,

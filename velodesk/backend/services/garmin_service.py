@@ -149,17 +149,23 @@ class GarminService:
             if not p_low or not p_high or int(p_low) == 0 or int(p_high) == 0:
                 return NO_TARGET
             return {"workoutTargetTypeId": 2, "workoutTargetTypeKey": "power.zone",
-                    "displayOrder": 1, "targetValueOne": int(p_low), "targetValueTwo": int(p_high)}
+                    "displayOrder": 2, "targetValueOne": int(p_low), "targetValueTwo": int(p_high)}
 
         def make_step(order, type_key, dur_s, target):
-            return {
+            target_type = {k: v for k, v in target.items()
+                           if k not in ("targetValueOne", "targetValueTwo")}
+            step = {
                 "type": "ExecutableStepDTO",
                 "stepOrder": order,
                 "stepType": step_type_dict(type_key),
                 "endCondition": COND_TIME,
                 "endConditionValue": float(dur_s),
-                "targetType": target,
+                "targetType": target_type,
             }
+            if "targetValueOne" in target:
+                step["targetValueOne"] = float(target["targetValueOne"])
+                step["targetValueTwo"] = float(target["targetValueTwo"])
+            return step
 
         steps = []
         order = 1

@@ -47,7 +47,8 @@ function expandIntervals(intervals) {
       }
       const rest = Number(iv.rest_seconds || 0)
       if (rest > 0) {
-        segments.push({ start: t, end: t + rest, power: 0 })
+        const restPower = ((iv.rest_power_low || 0) + (iv.rest_power_high || iv.rest_power_low || 0)) / 2
+        segments.push({ start: t, end: t + rest, power: restPower })
         t += rest
       }
     }

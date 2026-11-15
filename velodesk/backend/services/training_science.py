@@ -505,3 +505,8 @@ def normalize_intervals(
 
         result.append(item)
     return result    
+
+def intervals_to_watts(
+    intervals: Optional[List[Dict[str, Any]]], ftp: float
+) -> List[Dict[str, Any]]:
+    return resolve_intervals_to_watts(normalize_intervals(intervals or [], ftp), ftp)
