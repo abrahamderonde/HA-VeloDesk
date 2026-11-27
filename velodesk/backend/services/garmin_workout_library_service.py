@@ -187,31 +187,46 @@ class GarminWorkoutLibraryService:
 
     def _compute_zone_seconds(self, intervals: List[Dict[str, Any]], ftp: float) -> Dict[str, int]:
         zones = get_power_zones(ftp)
-        zone_seconds = {f"Z{z['zone']}": 0 for z in zones}
+        zone_seconds: Dict[str, int] = {f"Z{z['zone']}": 0 for z in zones}
+
+        def add(low: Optional[int], high: Optional[int], seconds: int) -> None:
+            if not low or seconds <= 0:
+                return
+            avg_p = round((low + (high or low)) / 2)
+            zone = next((z for z in zones if avg_p <= z["max"]), zones[-1])
+            zone_seconds[f"Z{zone['zone']}"] += seconds
+
         for iv in intervals:
-            p_low, p_high = iv.get("power_low"), iv.get("power_high")
-            dur = int(iv.get("duration_seconds", 0)) * int(iv.get("repeats", 1))
-            if not p_low or not p_high or dur <= 0:
-                continue
-            avg_p = (p_low + p_high) / 2
-            for z in zones:
-                if z["min"] <= avg_p <= z["max"]:
-                    zone_seconds[f"Z{z['zone']}"] += dur
-                    break
+            repeats = int(iv.get("repeats") or 1)
+            for part in iv.get("steps") or [iv]:
+                add(
+                    part.get("power_low"),
+                    part.get("power_high"),
+                    int(part.get("duration_seconds") or 0) * repeats,
+                )
+            add(
+                iv.get("rest_power_low"),
+                iv.get("rest_power_high"),
+                int(iv.get("rest_seconds") or 0) * repeats,
+            )
         return zone_seconds
 
     def _classify_workout_type(self, zone_seconds: Dict[str, int]) -> str:
         total = sum(zone_seconds.values())
         if total <= 0:
             return "unclassified"
-        high_intensity = zone_seconds.get("Z5", 0) + zone_seconds.get("Z6", 0) + zone_seconds.get("Z7", 0)
-        if high_intensity >= 60:
+        z1, z2 = zone_seconds.get("Z1", 0), zone_seconds.get("Z2", 0)
+        z3, z4 = zone_seconds.get("Z3", 0), zone_seconds.get("Z4", 0)
+        high_intensity = sum(zone_seconds.get(z, 0) for z in ("Z5", "Z6", "Z7"))
+        if high_intensity >= 5 * 60:
             return "vo2max"
-        if zone_seconds.get("Z4", 0) >= 180:
+        if z4 >= 10 * 60:
             return "threshold"
-        if total < 50 * 60 and (zone_seconds.get("Z1", 0) / total) >= 0.7:
+        if z3 + z4 >= 15 * 60:
+            return "tempo"
+        if total < 50 * 60 and z1 / total >= 0.7:
             return "recovery"
-        if (zone_seconds.get("Z1", 0) + zone_seconds.get("Z2", 0)) / total >= 0.7:
+        if (z1 + z2) / total >= 0.7:
             return "endurance"
         return "unclassified"
 
@@ -265,7 +280,9 @@ class GarminWorkoutLibraryService:
             estimated_duration_s = int(detail.get("estimatedDurationInSecs") or 0)
             intervals = self._intervals_for_entry(entry, parsed)
             resolved = resolve_intervals_to_watts(intervals, self.ftp)
-            has_power = any(iv.get("power_low") for iv in resolved)
+            has_power = any(
+                part.get("power_low") for iv in parsed for part in [iv, *(iv.get("steps") or [])]
+            )
             workout_type = (
                 self._classify_workout_type(self._compute_zone_seconds(resolved, self.ftp))
                 if has_power else "unclassified"

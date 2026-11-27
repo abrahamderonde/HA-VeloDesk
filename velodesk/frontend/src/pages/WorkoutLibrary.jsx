@@ -115,6 +115,7 @@ export default function WorkoutLibrary() {
             style={{ padding: '6px 10px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--surface2)', color: 'var(--text)', fontSize: 13 }}>
             <option value="">Alle types</option>
             <option value="endurance">Endurance</option>
+            <option value="tempo">Tempo</option>
             <option value="threshold">Threshold</option>
             <option value="vo2max">VO2max</option>
             <option value="recovery">Recovery</option>
@@ -157,6 +158,7 @@ export default function WorkoutLibrary() {
                 <select value={w.workout_type || 'unclassified'} onChange={e => patch(w.id, { workout_type: e.target.value })}
                   style={{ padding: '4px 8px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--surface2)', color: 'var(--text)', fontSize: 12 }}>
                   <option value="endurance">Endurance</option>
+                  <option value="tempo">Tempo</option>
                   <option value="threshold">Threshold</option>
                   <option value="vo2max">VO2max</option>
                   <option value="recovery">Recovery</option>

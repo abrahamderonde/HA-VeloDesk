@@ -78,6 +78,19 @@ Activities also sync automatically every night at 01:00.
 
 VeloDesk periodically syncs all cycling workouts from your Garmin workout templates into a local library, labeling each as **Join** (name contains "join"), **VeloDesk** (previously exported by this app), or **Overig**. Use the **Bibliotheek** page to browse, re-label, rate, or delete entries, or trigger a manual sync. Rated/labeled workouts can be picked directly on the Planning page, and are used as few-shot examples for AI workout generation (VeloDesk-labeled workouts are always excluded to avoid the AI learning from its own output).
 
+Each workout also gets a type based on the time spent in power zones. The first matching rule wins:
+
+| Type | Rule |
+|---|---|
+| VO2max | at least 5 min in Z5 or higher |
+| Threshold | at least 10 min in Z4 |
+| Tempo | at least 15 min in Z3 and Z4 combined |
+| Recovery | shorter than 50 min and at least 70% in Z1 |
+| Endurance | at least 70% in Z1 and Z2 |
+| Unclassified | no power targets, or none of the above |
+
+Every sync recalculates the type, except for types you changed manually.
+
 Sync runs nightly at 3:00 AM; deleted Garmin workouts are never auto-removed from the library, only manually via the Bibliotheek page. The list is sorted by last added, so new workouts appear on top and are easy to rate.
 
 **Scan duplicates** finds workouts with identical interval structure (names are ignored). The older entry is kept, so existing stars survive (a rating on the newer one is copied only if the older has none), and it moves to the top of the list with a fresh date. The newer Garmin workout ID is remembered so later syncs don't re-import it.

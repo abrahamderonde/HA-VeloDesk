@@ -546,6 +546,7 @@ export default function Planning() {
                     style={{ padding: '6px 10px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--surface2)', color: 'var(--text)', fontSize: 12 }}>
                     <option value="">Alle types</option>
                     <option value="endurance">Endurance</option>
+                    <option value="tempo">Tempo</option>
                     <option value="threshold">Threshold</option>
                     <option value="vo2max">VO2max</option>
                     <option value="recovery">Recovery</option>
@@ -604,7 +605,7 @@ export default function Planning() {
                 const dateObj = new Date(w.date)
                 const dayName = DAY_NAMES[dateObj.getDay() === 0 ? 6 : dateObj.getDay() - 1]
                 const typeColor = {
-                  endurance: '#3b82f6', threshold: '#f97316',
+                  endurance: '#3b82f6', tempo: '#eab308', threshold: '#f97316',
                   vo2max: '#ef4444', recovery: '#22c55e', race: '#a855f7'
                 }[w.workout_type] || 'var(--muted)'
                 return (

@@ -42,7 +42,7 @@ WORKOUT_SCHEMA = """
       "title": "Short workout title",
       "description": "Coach description based on intervals[] — purpose + cadence cues if used",
       "engagement_notes": "optional — which engagement pattern was used and why",
-      "workout_type": "endurance|threshold|vo2max|recovery|race",
+      "workout_type": "endurance|tempo|threshold|vo2max|recovery|race",
       "target_tss": 75,
       "target_duration_minutes": 90,
       "target_if": 0.75,

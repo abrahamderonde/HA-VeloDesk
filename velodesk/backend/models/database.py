@@ -285,7 +285,7 @@ class WorkoutLibrary(Base):
     name = Column(String)
     source = Column(String, default="overig")          # "join" | "trainiq" | "overig"
     source_manual = Column(Boolean, default=False)
-    workout_type = Column(String, nullable=True)        # endurance/threshold/vo2max/recovery/race/unclassified
+    workout_type = Column(String, nullable=True)        # endurance/tempo/threshold/vo2max/recovery/race/unclassified
     workout_type_manual = Column(Boolean, default=False)
     rating = Column(Integer, nullable=True)             # 1-5
     sport_type = Column(String, default="cycling")

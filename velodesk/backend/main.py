@@ -1147,7 +1147,7 @@ async def debug_workout_library_matrix(
         query = query.where(or_(WorkoutLibrary.source.is_(None), WorkoutLibrary.source != "trainiq"))
     rows = (await db.execute(query)).all()
 
-    types: List[str] = ["recovery", "endurance", "threshold", "vo2max", "race", "unclassified"]
+    types: List[str] = ["recovery", "endurance", "tempo", "threshold", "vo2max", "race", "unclassified"]
     types += sorted({r.workout_type for r in rows if r.workout_type and r.workout_type not in types})
     matrix: Dict[str, Dict[str, int]] = {t: {label: 0 for label in labels} for t in types}
     unknown_duration = 0
