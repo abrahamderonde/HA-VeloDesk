@@ -1128,6 +1128,56 @@ async def latlng_stats(db: AsyncSession = Depends(get_db)):
         "sample_first_point": sample.latlng_stream[0] if sample else None,
     }
 
+@app.get("/trainiq/debug/workout-library-matrix")
+async def debug_workout_library_matrix(
+    include_trainiq: bool = False,
+    format: str = "text",
+    db: AsyncSession = Depends(get_db),
+):
+    buckets: List[tuple[str, int]] = [
+        ("<=30", 30), ("31-45", 45), ("46-60", 60), ("61-75", 75),
+        ("76-90", 90), ("91-120", 120), ("121-180", 180), (">180", 10**6),
+    ]
+    labels: List[str] = [label for label, _ in buckets]
+
+    query = select(
+        WorkoutLibrary.workout_type, WorkoutLibrary.estimated_duration_s, WorkoutLibrary.source
+    )
+    if not include_trainiq:
+        query = query.where(or_(WorkoutLibrary.source.is_(None), WorkoutLibrary.source != "trainiq"))
+    rows = (await db.execute(query)).all()
+
+    types: List[str] = ["recovery", "endurance", "threshold", "vo2max", "race", "unclassified"]
+    types += sorted({r.workout_type for r in rows if r.workout_type and r.workout_type not in types})
+    matrix: Dict[str, Dict[str, int]] = {t: {label: 0 for label in labels} for t in types}
+    unknown_duration = 0
+
+    for r in rows:
+        if not r.estimated_duration_s or r.estimated_duration_s <= 0:
+            unknown_duration += 1
+            continue
+        minutes = round(r.estimated_duration_s / 60)
+        label = next(name for name, upper in buckets if minutes <= upper)
+        matrix[r.workout_type or "unclassified"][label] += 1
+
+    if format == "json":
+        return {"matrix": matrix, "unknown_duration": unknown_duration, "total": len(rows)}
+
+    def line(name: str, values: List[Any]) -> str:
+        return f"{name:<14}" + "".join(f"{v:>9}" for v in values)
+
+    table: List[str] = [line("type / min", labels + ["total"])]
+    for t in types:
+        counts = [matrix[t][label] for label in labels]
+        table.append(line(t, [c or "-" for c in counts] + [sum(counts)]))
+    column_totals = [sum(matrix[t][label] for t in types) for label in labels]
+    table.append(line("total", column_totals + [sum(column_totals)]))
+    table.append("")
+    table.append(f"workouts: {len(rows)}, without duration: {unknown_duration}, trainiq included: {include_trainiq}")
+
+    return Response("\n".join(table), media_type="text/plain")
+
+
 @app.get("/trainiq/debug/workout-library-raw/{library_id}")
 async def debug_workout_library_raw(library_id: int, db: AsyncSession = Depends(get_db)):
     result = await db.execute(select(WorkoutLibrary).where(WorkoutLibrary.id == library_id))
