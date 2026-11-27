@@ -25,6 +25,8 @@ Full documentation: [VeloDesk](./velodesk)
 
 🗺️ Long term NL challenge
 
+🗺️ Chrome/Edge extension - NL Challenge Komoot overlay (Readme in own folder)
+
 📈 Eddington number
 
 🤖 AI Workout generation

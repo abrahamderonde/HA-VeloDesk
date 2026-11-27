@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <style>
+      body { width: 300px; margin: 0; padding: 14px; background: #0a0c10; color: #e8eaf0; font: 13px system-ui, sans-serif; }
+      h1 { font-size: 15px; margin: 0 0 12px; color: #f97316; }
+      label { display: block; font-size: 11px; color: #6b7280; margin: 10px 0 4px; text-transform: uppercase; letter-spacing: .05em; }
+      input[type=text], select { width: 100%; box-sizing: border-box; padding: 6px 8px; border-radius: 6px; border: 1px solid #252a35; background: #181c24; color: #e8eaf0; }
+      input[type=range] { width: 100%; accent-color: #f97316; }
+      .row { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+      button { margin-top: 14px; width: 100%; padding: 8px; border: none; border-radius: 6px; background: #f97316; color: #fff; font-weight: 600; cursor: pointer; }
+      #status { margin-top: 10px; font-size: 12px; color: #6b7280; min-height: 16px; }
+      #status.ok { color: #22c55e; }
+      #status.err { color: #ef4444; }
+    </style>
+  </head>
+  <body>
+    <h1>VeloDesk NL Challenge</h1>
+    <label for="baseUrl">VeloDesk URL</label>
+    <input id="baseUrl" type="text" placeholder="http://homeassistant.local:8088" />
+    <label for="apiPrefix">API prefix</label>
+    <input id="apiPrefix" type="text" />
+    <label for="mode">Show</label>
+    <select id="mode">
+      <option value="visited">Visited gemeenten</option>
+      <option value="unvisited">Not yet visited</option>
+      <option value="both">Both</option>
+    </select>
+    <label for="opacity">Fill opacity</label>
+    <input id="opacity" type="range" min="0.05" max="0.8" step="0.05" />
+    <label for="lineScale">Boundary thickness</label>
+    <input id="lineScale" type="range" min="0.5" max="2.5" step="0.1" />
+    <label for="nearKm">Close-by radius (route check)</label>
+    <select id="nearKm">
+      <option value="0">Off</option>
+      <option value="1">1 km</option>
+      <option value="2">2 km</option>
+      <option value="3">3 km</option>
+      <option value="5">5 km</option>
+    </select>
+    <div class="row"><input id="labels" type="checkbox" /><span>Show gemeente names</span></div>
+    <div class="row"><input id="enabled" type="checkbox" /><span>Overlay enabled</span></div>
+    <button id="save">Save &amp; test</button>
+    <div id="status"></div>
+    <script src="popup.js"></script>
+  </body>
+</html>
