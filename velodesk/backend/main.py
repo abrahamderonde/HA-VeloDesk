@@ -24,9 +24,10 @@ from fastapi import UploadFile, File
 from .models.database import (
     init_db, get_db, Activity, TrainingMetrics, PowerCurve,
     FTPEstimate, PlannedWorkout, TrainingGoal, StravaToken,
-    VisitedGemeente, WorkoutLibrary,
+    VisitedGemeente, WorkoutLibrary, WorkoutLibraryIgnored,
 )
-from .services.garmin_service import GarminService
+from .services.garmin_import_service import GarminImportService
+from .services.garmin_workout_library_service import GarminWorkoutLibraryService
 from .services.garmin_import_service import GarminImportService
 from .services.ai_coach import AICoachService
 from .services.training_science import (
