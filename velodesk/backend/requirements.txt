@@ -14,3 +14,4 @@ scipy>=1.14.0
 garminconnect>=0.3.2
 curl_cffi>=0.7.0
 aiomqtt>=2.3.0
+mcp==1.30.0

@@ -101,7 +101,7 @@ Sync runs nightly at 3:00 AM; deleted Garmin workouts are never auto-removed fro
 
 The gemeente map loads Dutch municipal boundaries from [PDOK](https://www.pdok.nl) (Dutch government open geodata) the first time you open that page. This download is cached locally — it only happens once.
 
-After your Strava history is imported, go to **Gemeenten** → **Re-scan activities** to detect which municipalities your rides have passed through.
+After your Garmin history is imported, go to **Gemeenten** → **Re-scan activities** to detect which municipalities your rides have passed through.
 
 ---
 
@@ -125,6 +125,54 @@ Click **Ride analysis** on an activity in the Calendar, or click an activity on 
 - Climbs: gradient above 3% and more than 10 m elevation gain, with VAM and average W/kg
 
 **Existing rides:** streams are stored on import from now on. For rides imported earlier, go to **Settings → Garmin Activity Import → Backfill ride streams**. Rides without a power meter, indoor/trainer rides and manual activities have no streams and show no analysis.
+
+---
+
+## 11. MCP Server (read-only)
+
+The add-on exposes a read-only [Model Context Protocol](https://modelcontextprotocol.io) server on the same port as the dashboard, so no extra port or configuration is needed:
+
+```
+http://<home-assistant-ip>:8088/mcp
+```
+
+It is only reachable from your own network (port `8088`) and has **no authentication**. Do not forward the port to the internet.
+
+**Claude Code**
+```bash
+claude mcp add --transport http velodesk http://homeassistant.local:8088/mcp
+```
+
+**Claude Desktop** (`claude_desktop_config.json`, requires Node.js)
+```json
+{
+  "mcpServers": {
+    "velodesk": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "http://homeassistant.local:8088/mcp", "--allow-http"]
+    }
+  }
+}
+```
+
+| Tool | Returns |
+|------|---------|
+| `get_pmc` | Daily CTL / ATL / TSB / TSS for the last N days |
+| `get_pmc_forecast` | Projected CTL / ATL / TSB based on planned workouts |
+| `get_ftp`, `get_ftp_history`, `get_power_zones` | CP/FTP estimate, FTP changes, power zones |
+| `get_power_curve` | Best power per duration, optionally after 1000/2000 kJ of work |
+| `get_weight_history` | Body weight entries |
+| `get_activities` | Activities with TSS, NP, IF and quick stats (paged, max 50) |
+| `get_activity_analysis` | Pacing, intervals, durability and W' balance for one activity |
+| `get_distance_by_year` | Weekly cumulative distance per year |
+| `get_planned_workouts` | Planned workouts with intervals in watts |
+| `get_ftp_test_due` | Whether an FTP test is due |
+| `get_goals` | Training goals |
+| `get_eddington` | Eddington number and progress |
+| `get_visited_gemeenten` | Visited municipalities and stats |
+| `get_workout_library` | Garmin workout library, filterable |
+
+All tools are read-only: nothing can be generated, changed, deleted or exported to Garmin through MCP.
 
 ---
 

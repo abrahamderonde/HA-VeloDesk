@@ -25,6 +25,7 @@ Inspired by intervals.icu + Join.cc, fully under your own control.
 - **NL Challenge** — tracks Dutch municipalities visited by bike, including GPX route preview
 - **Eddington number** — progress tracking toward the next E value
 - **Garmin & intervals.icu export** — workouts as `.fit` files, direct Garmin Connect export, or via intervals.icu (which then syncs to Garmin)
+- **MCP server** — read-only Model Context Protocol endpoint at `http://<home-assistant-ip>:8088/mcp` so Claude (Desktop, Code or claude.ai connectors) can query PMC, FTP, power curve, activities, planned workouts, Eddington and municipalities
 - **Mobile UI** — bottom navigation and adapted layout below the 768px breakpoint
 
 ---
@@ -36,11 +37,11 @@ Inspired by intervals.icu + Join.cc, fully under your own control.
 1. In Home Assistant, go to **Settings → Apps → App Store**
 2. Click the three-dot menu → **Repositories**
 3. Add your repository URL (e.g. `https://github.com/abrahamderonde/HA-Strava-Training-Platform`)
-4. Find **TrainIQ — Strava Training Platform** and click **Install**
+4. Find **VeloDesk** and click **Install**
 
 ### 2. Configure Garmin Connect (primary data source)
 
-Use your regular Garmin Connect email and password. Login/token refresh is handled via `python-garminconnect'.
+Use your regular Garmin Connect email and password. Login/token refresh is handled via `python-garminconnect`.
 
 > Garmin rate-limits login attempts (429 error). See **Garmin Token Setup** in `DOCS.md` if automatic login fails.
 

@@ -1,6 +1,6 @@
 name: "VeloDesk"
 description: "Self-hosted cycling training platform with Garmin sync, PMC, power curves, FTP estimation and AI workout planning"
-version: "0.5.9"
+version: "0.6.0"
 services:
   - mqtt:want
 slug: "velodesk"
@@ -15,7 +15,7 @@ boot: auto
 ports:
   8088/tcp: 8088
 ports_description:
-  8088/tcp: "Web Dashboard"
+  8088/tcp: "Web Dashboard and MCP server (/mcp)"
 map:
   - config:rw
   - share:rw

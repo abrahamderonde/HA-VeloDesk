@@ -35,6 +35,8 @@ Full documentation: [VeloDesk](./velodesk)
 
 📚 Workout Library
 
+🔌 MCP server (read-only, for Claude)
+
 ---
 
 *Built for personal use. Contributions welcome.*

@@ -38,6 +38,7 @@ from .services.training_science import (
 from .services.gemeente_service import GemeenteService
 from .services.ride_analysis import DEFAULT_W_PRIME, analyse_ride, compute_quick_stats
 from .services.mqtt_service import MqttService
+from .mcp_server import mcp, attach_mcp
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -93,7 +94,8 @@ async def lifespan(app: FastAPI):
     mqtt_service = MqttService(CONFIG, handle_mqtt_command)
     mqtt_task = asyncio.create_task(mqtt_service.run())
     logger.info("Strava Training Platform started")
-    yield
+    async with mcp.session_manager.run():
+        yield
     mqtt_task.cancel()
     try:
         await mqtt_task
@@ -113,6 +115,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+attach_mcp(app)
 
 # Serve React frontend
 frontend_path = "/app/frontend/dist"
