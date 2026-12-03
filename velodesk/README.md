@@ -25,7 +25,7 @@ Inspired by intervals.icu + Join.cc, fully under your own control.
 - **NL Challenge** — tracks Dutch municipalities visited by bike, including GPX route preview
 - **Eddington number** — progress tracking toward the next E value
 - **Garmin & intervals.icu export** — workouts as `.fit` files, direct Garmin Connect export, or via intervals.icu (which then syncs to Garmin)
-- **MCP server** — read-only Model Context Protocol endpoint at `http://<home-assistant-ip>:8088/mcp` so Claude (Desktop, Code or claude.ai connectors) can query PMC, FTP, power curve, activities, planned workouts, Eddington and municipalities
+- **MCP server** — read-only Model Context Protocol endpoint at `http://<home-assistant-ip>:8088/mcp` so Claude (Desktop, Code or claude.ai connectors) can query PMC, FTP, power curve, activities (with search filters and downsampled streams), planned workouts, Eddington and municipalities
 - **Mobile UI** — bottom navigation and adapted layout below the 768px breakpoint
 
 ---

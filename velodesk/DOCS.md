@@ -162,7 +162,8 @@ claude mcp add --transport http velodesk http://homeassistant.local:8088/mcp
 | `get_ftp`, `get_ftp_history`, `get_power_zones` | CP/FTP estimate, FTP changes, power zones |
 | `get_power_curve` | Best power per duration, optionally after 1000/2000 kJ of work |
 | `get_weight_history` | Body weight entries |
-| `get_activities` | Activities with TSS, NP, IF and quick stats (paged, max 50) |
+| `get_activities` | Search activities with TSS, NP, IF and quick stats. Filters: date range, name, distance (km), duration (min), TSS, elevation (m), indoor/outdoor, sport type; sort by date, distance, duration, TSS or elevation (paged, max 50) |
+| `get_activity_streams` | Power, heart rate, cadence, altitude and distance over time for one activity, averaged into at most 600 points; pass `start_s`/`end_s` to zoom in on an interval |
 | `get_activity_analysis` | Pacing, intervals, durability and W' balance for one activity |
 | `get_distance_by_year` | Weekly cumulative distance per year |
 | `get_planned_workouts` | Planned workouts with intervals in watts |

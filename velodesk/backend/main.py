@@ -1981,19 +1981,127 @@ async def get_activities(
     per_page: int = 20,
     sport_type: Optional[str] = None,
     exclude_commutes: bool = False,
+    date_from: Optional[str] = None,
+    date_to: Optional[str] = None,
+    name: Optional[str] = None,
+    min_distance_km: Optional[float] = None,
+    max_distance_km: Optional[float] = None,
+    min_duration_min: Optional[float] = None,
+    min_tss: Optional[float] = None,
+    max_tss: Optional[float] = None,
+    min_elevation_m: Optional[float] = None,
+    trainer: Optional[bool] = None,
+    sort: str = "newest",
     db: AsyncSession = Depends(get_db),
 ) -> List[Dict]:
-    query = select(Activity).order_by(Activity.start_date.desc())
+    sort_columns: Dict[str, Any] = {
+        "newest": Activity.start_date.desc(),
+        "oldest": Activity.start_date.asc(),
+        "distance": Activity.distance.desc().nulls_last(),
+        "duration": Activity.moving_time.desc().nulls_last(),
+        "tss": Activity.tss.desc().nulls_last(),
+        "elevation": Activity.total_elevation_gain.desc().nulls_last(),
+    }
+    if sort not in sort_columns:
+        raise HTTPException(status_code=422, detail=f"sort must be one of {sorted(sort_columns)}")
+    query = select(Activity).order_by(sort_columns[sort], Activity.id.desc())
     if sport_type:
         query = query.where(Activity.sport_type == sport_type)
     if exclude_commutes:
         query = query.where(
             or_(Activity.commute == False, Activity.commute.is_(None))
         )
+    try:
+        if date_from:
+            query = query.where(Activity.start_date >= datetime.fromisoformat(date_from[:10]))
+        if date_to:
+            query = query.where(
+                Activity.start_date < datetime.fromisoformat(date_to[:10]) + timedelta(days=1)
+            )
+    except ValueError:
+        raise HTTPException(status_code=422, detail="date_from/date_to must be YYYY-MM-DD")
+    if name:
+        query = query.where(func.lower(Activity.name).contains(name.lower()))
+    if min_distance_km is not None:
+        query = query.where(Activity.distance >= min_distance_km * 1000)
+    if max_distance_km is not None:
+        query = query.where(Activity.distance <= max_distance_km * 1000)
+    if min_duration_min is not None:
+        query = query.where(Activity.moving_time >= min_duration_min * 60)
+    if min_tss is not None:
+        query = query.where(Activity.tss >= min_tss)
+    if max_tss is not None:
+        query = query.where(Activity.tss <= max_tss)
+    if min_elevation_m is not None:
+        query = query.where(Activity.total_elevation_gain >= min_elevation_m)
+    if trainer is not None:
+        if trainer:
+            query = query.where(Activity.trainer == True)
+        else:
+            query = query.where(or_(Activity.trainer == False, Activity.trainer.is_(None)))
     query = query.offset((page - 1) * per_page).limit(per_page)
     result = await db.execute(query)
     activities = result.scalars().all()
     return [_activity_to_dict(a, include_quick=True) for a in activities]
+
+
+def _downsample_stream(
+    values: Optional[List[Any]], start: int, end: int, bucket: int, last: bool = False
+) -> Optional[List[Optional[float]]]:
+    if not values:
+        return None
+    out: List[Optional[float]] = []
+    for i in range(start, end, bucket):
+        window: List[float] = [v for v in values[i:min(i + bucket, end)] if isinstance(v, (int, float))]
+        if not window:
+            out.append(None)
+        elif last:
+            out.append(round(window[-1], 1))
+        else:
+            out.append(round(sum(window) / len(window), 1))
+    return out
+
+
+@app.get("/trainiq/activities/{activity_id}/streams")
+async def get_activity_streams(
+    activity_id: int,
+    start_s: int = 0,
+    end_s: Optional[int] = None,
+    max_points: int = 120,
+    db: AsyncSession = Depends(get_db),
+) -> Dict[str, Any]:
+    activity = await db.get(Activity, activity_id)
+    if not activity:
+        raise HTTPException(status_code=404, detail="Activity not found")
+    sources: Dict[str, Optional[List[Any]]] = {
+        "power": activity.power_stream,
+        "heartrate": activity.hr_stream,
+        "cadence": activity.cadence_stream,
+        "altitude": activity.altitude_stream,
+        "distance": activity.distance_stream,
+    }
+    total: int = max((len(v) for v in sources.values() if v), default=0)
+    if total == 0:
+        raise HTTPException(status_code=404, detail="No streams stored for this activity")
+    start: int = max(0, min(start_s, total))
+    end: int = total if end_s is None else max(start, min(end_s, total))
+    bucket: int = max(1, -(-(end - start) // max(10, min(max_points, 600))))
+    time_s: List[int] = list(range(start, end, bucket))
+    return {
+        "activity_id": activity.id,
+        "name": activity.name,
+        "start_date": activity.start_date.isoformat(),
+        "total_seconds": total,
+        "start_s": start,
+        "end_s": end,
+        "bucket_seconds": bucket,
+        "time_s": time_s,
+        "power_w": _downsample_stream(sources["power"], start, end, bucket),
+        "heartrate_bpm": _downsample_stream(sources["heartrate"], start, end, bucket),
+        "cadence_rpm": _downsample_stream(sources["cadence"], start, end, bucket),
+        "altitude_m": _downsample_stream(sources["altitude"], start, end, bucket),
+        "distance_m": _downsample_stream(sources["distance"], start, end, bucket, last=True),
+    }
 
 
 @app.get("/trainiq/activities/calendar")
