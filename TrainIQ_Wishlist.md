@@ -2,52 +2,29 @@
 
 ---
 
-## 1. Ride Stats & Detailed Analysis
+## 1. FTP update 
 
-**Effort:** High  
-**Status:** implemented - testing
+**Effort:** high
+**Status:** Pending
 
-### Feature Overview
-Implement single-ride analytics by processing stream data (time, watts, HR, cadence, alt). Display high-level summary metrics directly in the Calendar/Dashboard, with a dedicated Ride Detail view/modal for deep-dive metrics.
+Idea: tweak FTP based on RPE of threshold trainingen. 
+Give popup after such ride with longer threshold blocks. 
+Ask for RPE (for hard blocks only)
+2. Combineer het gevoel met harde ritdata
+Alleen op gevoel bijsturen kan vertekenen door een slechte dag of een hoge hartslag door warmte. In VeloDesk kun je het gevoel koppelen aan simpele checks uit de rit zelf:
+Doel vs. gerealiseerd vermogen in de threshold/sweetspot-intervallen (bijv. gemiddeld wattage in het blok ten opzichte van het doelwattage).
+Hartslagdrift / decoupage tijdens het blok (loopt de hartslag bij gelijk vermogen op het einde sterk op terwijl de RPE hoog was?).
+Herstel / TSB / vorm of recente belasting, zodat een zware dag door opgebouwde vermoeidheid niet meteen tot een lagere FTP leidt.
+Give proposal to user to update FTP
++3 tot +5 W (voorstel): Meerdere threshold/sweetspot-blokken volledig afgemaakt op of boven doel, RPE laag/passend, geen voortijdige inzinking én normale hartslagrespons.   0 W (voorstel): Blokken goed uitgevoerd en gevoel klopt bij de verwachte belasting.-3 tot -5 W (voorstel): Blokken niet gehaald, voortijdig afgebroken of structureel te zwaar ervaren zonder duidelijke incidentele oorzaak (zoals extreem slecht slapen of hitte).
 
-### A. Quick Stats (Calendar & Dashboard)
-Show a compact summary card per ride with non-redundant core metrics:
-- **Duration / TSS / Kilojoules (kJ)**
-- **Variability Index (VI)**
-- **Aerobic Decoupling**  EF2 vs EF1 (% change)
-  Formula: (1 - (EF_hour2 / EF_hour1)) * 100
-  - Applies to: Rides >= 2 hours moving time
-  - Short rides (< 2h): Show 'N/A'
-  - Indicator: 🟢 < 1.5% | 🟡 1.5% - 3.0% | 🔴 > 3.0%
+Dont give this popup every ride. Maybe once per 14days. 
+Only on ride with effective 20min threshold
+put setting in settings page for FTP-step (3 or 5 watts (or other)). 
 
-### B. Detailed Ride Analysis View
-Accessible by clicking a ride in the Calendar or Dashboard.
+---
 
-#### 1. Pacing & Intensity
-- **Variability Index (VI)** (`NP / AP`)
-- **Intensity Factor (IF)** (`NP / FTP`)
-- **Work / Energy per Zone** (Table & Bar chart of total kJ per Power Zone)
-
-#### 2. Aerobic Condition & Fatigue (Durability)
-- **Aerobic Decoupling (Pwr:HR Drift):**
-  - Calculate drift **per hour** (rate of decoupling)
-  - **Filter rules:** Exclude warmup (first 10 min) and exclude pauses/stops (`moving_time` only)
-  - **Thresholds:** 🟢 `<1.5%/h` (Great) | 🟡 `1.5–3.0%/h` (Moderate) | 🔴 `>3.0%/h` (High fatigue)
-- **Efficiency Factor (EF) Trend:**
-  - Hourly EF breakdown (`NP_hour / Avg_HR_hour`)
-
-#### 3. Anaerobic Battery
-- **W' Balance Dynamic Curve:**
-  - Real-time depletion & recovery tracking of W' (Skiba model)
-
-#### 4. Auto Ride Segmentation & Detection
-- **Auto-Interval Detection:**
-  - Auto-detect sustained efforts (e.g., >3 min at >90% FTP). Show NP, Cadence, HR, and EF for each segment.
-- **Climb Detection:**
-  - Auto-detect climb segments (`gradient > 3%` AND `elevation gain > 10m`).
-  - Calculate: Length (km), Elevation Gain (m), VAM (m/h), Average W/kg.
-
-## 2. General cleanup
+## 2. General cleanup / small enhancements
 
 **Effort:** low
 **Status:** Pending
@@ -55,6 +32,45 @@ Accessible by clicking a ride in the Calendar or Dashboard.
 - Cleanup all strava buttons / strava references / strava settings (as no strava import exists anymore)
 - cleanup all repair / check buttons. Perhaps move them to a debug page, which can be accessed from settings.
 - Hide historical commute generator from side bar. This can be moved to debug page. This is only an initial repair for the database.
+
+per page:
+Dashboard: 
+- below PMC graph. remove plan labels. The don't add information
+- Form: Label at bottom of Form box should be 'Traing Stress Balance' Full of TSB. Same as CTL and ATL.
+NL Challenge:
+- default color for covered municipalities to green (house style)
+- for planned routes (new) use orange. For planned municipalities already visited use highlight color (same as highligh per year).
+Browser plugin:
+- Use same colors as NL Challenge page
+Eddington
+- tooltip for longest rides (name of ride and date).
+- limit list of longest to 20 rides)
+- add most recent days, similar to longest
+Stats
+- exclude tick boxes now reset selected years. It shouldn't
+- horizontal axis
+Bibliotheek
+- fully in English, as rest of app
+Commutes
+- hide from side bar. Can be accessed from settings
+Settings:
+- Redesign needed. 
+- i see three things: Regular settings, documentation/explaination, repair/debug-settings
+- Maybe make three blocks, with the repair/debug things at the bottom.
+- Also include a link to the docs at github
+- at repair/debug part, also include a list of endpoints without UI.
+- Commutes also goes in repair/debug part
+  
+
+---
+
+## 2. Power curve
+
+**Effort:** medium
+**Status:** Pending
+
+User adjustable periods on top of default 60days. 
+
 
 ---
 
