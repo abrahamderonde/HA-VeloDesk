@@ -11,6 +11,7 @@ MIN_DECOUPLING_MOVING_SECONDS: int = 7200
 DEFAULT_W_PRIME: float = 20000.0
 INTERVAL_MIN_SECONDS: int = 180
 INTERVAL_FTP_FRACTION: float = 0.90
+TEMPO_FTP_FRACTION: float = 0.76
 CLIMB_MIN_GRADE: float = 3.0
 CLIMB_MIN_GAIN_M: float = 10.0
 CLIMB_MIN_LENGTH_M: float = 200.0
@@ -110,7 +111,11 @@ def aerobic_decoupling(power: np.ndarray, hr: np.ndarray, moving: np.ndarray, mo
     }
     chunks = _hourly_ef(power, hr, moving)
     result["ef_hourly"] = [{k: v for k, v in c.items() if k != "center"} for c in chunks]
-    if moving_seconds < MIN_DECOUPLING_MOVING_SECONDS or len(chunks) < 2:
+    if moving_seconds < MIN_DECOUPLING_MOVING_SECONDS:
+        result["decoupling_reason"] = "moving_time_below_2h"
+        return result
+    if len(chunks) < 2:
+        result["decoupling_reason"] = "insufficient_heartrate_data"
         return result
 
     first, second, last = chunks[0], chunks[1], chunks[-1]
@@ -186,7 +191,20 @@ def detect_intervals(
 ) -> List[Dict[str, Any]]:
     if ftp <= 0 or len(power) < INTERVAL_MIN_SECONDS:
         return []
-    threshold = INTERVAL_FTP_FRACTION * ftp
+    return (
+        _intervals_above(power, hr, cadence, ftp, INTERVAL_FTP_FRACTION)
+        or _intervals_above(power, hr, cadence, ftp, TEMPO_FTP_FRACTION)
+    )
+
+
+def _intervals_above(
+    power: np.ndarray,
+    hr: Optional[np.ndarray],
+    cadence: Optional[np.ndarray],
+    ftp: float,
+    fraction: float,
+) -> List[Dict[str, Any]]:
+    threshold = fraction * ftp
     smooth = np.convolve(power, np.ones(30) / 30.0, mode="same")
     runs = _merge_runs(_runs(smooth >= threshold), 30)
 

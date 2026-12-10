@@ -15,11 +15,11 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func, or_
+from sqlalchemy import select, func, or_, update
 from datetime import date
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
-from typing import Any, Dict, List, Optional, Set
+from typing import Any, Dict, List, Optional, Set, Tuple
 from fastapi import UploadFile, File
 from .models.database import (
     init_db, get_db, Activity, TrainingMetrics, PowerCurve,
@@ -91,6 +91,12 @@ async def lifespan(app: FastAPI):
         id="nightly_workout_library_sync"
     )
     scheduler.start()
+    try:
+        from .models.database import AsyncSessionLocal
+        async with AsyncSessionLocal() as db:
+            await recalculate_pmc(db)
+    except Exception as e:
+        logger.error("Startup PMC recalculation failed: %s", e)
     mqtt_service = MqttService(CONFIG, handle_mqtt_command)
     mqtt_task = asyncio.create_task(mqtt_service.run())
     logger.info("Strava Training Platform started")
@@ -365,10 +371,67 @@ async def delete_workout_library_entry(entry_id: int, db: AsyncSession = Depends
     await db.commit()
     return {"status": "deleted"}
 
+SCALED_INTENSITY_TOLERANCE: float = 0.03
+
+
 def _library_signature(entry: WorkoutLibrary) -> Optional[str]:
     if not entry.intervals:
         return None
     return json.dumps(entry.intervals, sort_keys=True, default=str)
+
+
+def _library_shape(entry: WorkoutLibrary) -> Optional[Tuple[Tuple[Any, ...], List[float]]]:
+    if not entry.intervals:
+        return None
+    structure: List[Any] = [" ".join((entry.name or "").casefold().split())]
+    watts: List[Optional[float]] = []
+
+    def midpoint(low: Optional[float], high: Optional[float]) -> Optional[float]:
+        return (low + (high or low)) / 2 if low else None
+
+    for iv in entry.intervals:
+        steps: List[Dict[str, Any]] = iv.get("steps") or []
+        structure.append((
+            iv.get("type"), iv.get("duration_seconds"), iv.get("repeats"),
+            iv.get("rest_seconds"), tuple(s.get("duration_seconds") for s in steps),
+        ))
+        for part in steps or [iv]:
+            watts.append(midpoint(part.get("power_low"), part.get("power_high")))
+        watts.append(midpoint(iv.get("rest_power_low"), iv.get("rest_power_high")))
+
+    peak: float = max((w for w in watts if w), default=0.0)
+    if peak <= 0:
+        return None
+    structure.append(tuple(w is None for w in watts))
+    return tuple(structure), [w / peak for w in watts if w]
+
+
+def _garmin_recency(entry: WorkoutLibrary) -> Tuple[str, int]:
+    raw: Dict[str, Any] = entry.raw_garmin_json or {}
+    gid: str = entry.garmin_workout_id or ""
+    return str(raw.get("createdDate") or ""), int(gid) if gid.isdigit() else 0
+
+
+def _merge_library_entries(
+    db: AsyncSession,
+    keeper: WorkoutLibrary,
+    duplicates: List[WorkoutLibrary],
+) -> List[Dict[str, Any]]:
+    removed: List[Dict[str, Any]] = []
+    for dup in duplicates:
+        if keeper.rating is None:
+            keeper.rating = dup.rating
+        if dup.source_manual and not keeper.source_manual:
+            keeper.source, keeper.source_manual = dup.source, True
+        if dup.workout_type_manual and not keeper.workout_type_manual:
+            keeper.workout_type, keeper.workout_type_manual = dup.workout_type, True
+        keeper.times_used = (keeper.times_used or 0) + (dup.times_used or 0)
+        db.add(WorkoutLibraryIgnored(
+            garmin_workout_id=dup.garmin_workout_id,
+            kept_entry_id=keeper.id,
+        ))
+        removed.append({"name": dup.name, "kept": keeper.name})
+    return removed
 
 
 @app.post("/trainiq/workout-library/dedupe")
@@ -378,31 +441,51 @@ async def dedupe_workout_library(db: AsyncSession = Depends(get_db)) -> Dict[str
     )
     entries: List[WorkoutLibrary] = list(result.scalars().all())
 
-    groups: Dict[str, List[WorkoutLibrary]] = {}
+    identical: Dict[str, List[WorkoutLibrary]] = {}
     for entry in entries:
         sig = _library_signature(entry)
         if sig is not None:
-            groups.setdefault(sig, []).append(entry)
+            identical.setdefault(sig, []).append(entry)
 
     removed: List[Dict[str, Any]] = []
     now = datetime.utcnow()
-    for group in groups.values():
+    for group in identical.values():
         if len(group) < 2:
             continue
         keeper, duplicates = group[0], group[1:]
+        removed.extend(_merge_library_entries(db, keeper, duplicates))
         for dup in duplicates:
-            if keeper.rating is None and dup.rating is not None:
-                keeper.rating = dup.rating
-            db.add(WorkoutLibraryIgnored(
-                garmin_workout_id=dup.garmin_workout_id,
-                kept_entry_id=keeper.id,
-            ))
-            removed.append({"name": dup.name, "kept": keeper.name})
+            entries.remove(dup)
             await db.delete(dup)
         keeper.imported_at = now
 
+    scaled: Dict[Tuple[Any, ...], List[Tuple[List[float], List[WorkoutLibrary]]]] = {}
+    for entry in sorted(entries, key=_garmin_recency, reverse=True):
+        shape = _library_shape(entry)
+        if shape is None:
+            continue
+        structure, ratios = shape
+        clusters = scaled.setdefault(structure, [])
+        for reference, members in clusters:
+            if all(abs(x - y) <= SCALED_INTENSITY_TOLERANCE for x, y in zip(reference, ratios)):
+                members.append(entry)
+                break
+        else:
+            clusters.append((ratios, [entry]))
+
+    for clusters in scaled.values():
+        for _, members in clusters:
+            if len(members) < 2:
+                continue
+            keeper, duplicates = members[0], members[1:]
+            removed.extend(_merge_library_entries(db, keeper, duplicates))
+            for dup in duplicates:
+                await db.delete(dup)
+            keeper.imported_at = now
+
     await db.commit()
     return {"duplicates_removed": len(removed), "details": removed}
+
 
 async def _auto_complete_commutes(db: AsyncSession) -> int:
     pending_result = await db.execute(
@@ -465,8 +548,46 @@ async def _auto_complete_commutes(db: AsyncSession) -> int:
     logger.info("Auto-completed %d planned commute(s)", len(pending))
     return len(pending)
 
-async def recalculate_pmc(db: AsyncSession):
-    """Recalculate PMC (CTL/ATL/TSB) from all activities."""
+PMC_LOCK: asyncio.Lock = asyncio.Lock()
+
+
+async def recalculate_pmc(db: AsyncSession) -> None:
+    async with PMC_LOCK:
+        await _backfill_intensity_factor(db)
+        await _rebuild_pmc(db)
+
+
+async def ensure_pmc_current(db: AsyncSession) -> None:
+    result = await db.execute(select(func.max(TrainingMetrics.date)))
+    latest: Optional[datetime] = result.scalar()
+    if latest is None or latest.date() < date.today():
+        await recalculate_pmc(db)
+
+
+async def _backfill_intensity_factor(db: AsyncSession) -> None:
+    result = await db.execute(
+        select(Activity.id, Activity.np, Activity.if_, Activity.start_date)
+        .where(Activity.np.isnot(None))
+        .where(Activity.has_power == True)
+        .where(or_(Activity.synthetic == False, Activity.synthetic.is_(None)))
+    )
+    ftp_by_day: Dict[date, float] = {}
+    changes: List[Dict[str, Any]] = []
+    for row in result.all():
+        day: date = row.start_date.date()
+        if day not in ftp_by_day:
+            ftp_by_day[day] = await get_ftp_at_date(db, row.start_date)
+        if ftp_by_day[day] <= 0:
+            continue
+        value: float = round(row.np / ftp_by_day[day], 3)
+        if row.if_ != value:
+            changes.append({"id": row.id, "if_": value})
+    if changes:
+        await db.execute(update(Activity), changes)
+        await db.commit()
+
+
+async def _rebuild_pmc(db: AsyncSession) -> None:
     result = await db.execute(
         select(Activity.start_date, Activity.tss)
         .where(Activity.tss != None)
@@ -1358,6 +1479,7 @@ async def trigger_recalculate(background_tasks: BackgroundTasks):
 
 @app.get("/trainiq/analytics/pmc")
 async def get_pmc(days: int = 120, db: AsyncSession = Depends(get_db)):
+    await ensure_pmc_current(db)
     cutoff = datetime.now() - timedelta(days=days)
     result = await db.execute(
         select(TrainingMetrics)
@@ -1534,6 +1656,7 @@ async def get_pmc_future(days: int = 14, db: AsyncSession = Depends(get_db)):
     ATL_GAIN  = 1 - ATL_DECAY
 
     today = datetime.now().date()
+    await ensure_pmc_current(db)
 
     # Get current CTL/ATL from latest TrainingMetrics
     latest_result = await db.execute(
@@ -2163,6 +2286,25 @@ async def get_calendar_activities(
 
 # ─── Planning ────────────────────────────────────────────────────────────────
 
+def _is_goal_active(goal: TrainingGoal) -> bool:
+    return bool(goal.active) and goal.event_date is not None and goal.event_date.date() >= date.today()
+
+
+async def _find_goal(db: AsyncSession, goal_id: Optional[int]) -> Optional[TrainingGoal]:
+    query = select(TrainingGoal)
+    if goal_id:
+        query = query.where(TrainingGoal.id == goal_id)
+    else:
+        query = (
+            query.where(TrainingGoal.active == True)
+            .where(TrainingGoal.event_date >= datetime.combine(date.today(), datetime.min.time()))
+            .order_by(TrainingGoal.event_date.asc())
+            .limit(1)
+        )
+    result = await db.execute(query)
+    return result.scalar_one_or_none()
+
+
 @app.get("/trainiq/goals")
 async def get_goals(db: AsyncSession = Depends(get_db)):
     result = await db.execute(
@@ -2173,11 +2315,11 @@ async def get_goals(db: AsyncSession = Depends(get_db)):
         {
             "id": g.id,
             "event_name": g.event_name,
-            "event_date": g.event_date.isoformat(),
+            "event_date": g.event_date.isoformat() if g.event_date else None,
             "event_distance_km": g.event_distance_km,
             "event_elevation_m": g.event_elevation_m,
             "goal_description": g.goal_description,
-            "active": g.active,
+            "active": _is_goal_active(g),
             "ai_plan_summary": g.ai_plan_summary,
             "weekly_hours": g.weekly_hours,
             "global_plan": g.global_plan,
@@ -2264,11 +2406,7 @@ async def generate_global_plan(request: Request, db: AsyncSession = Depends(get_
     if not CONFIG.get("anthropic_api_key"):
         raise HTTPException(status_code=400, detail="Anthropic API key not configured")
 
-    result = await db.execute(
-        select(TrainingGoal).where(TrainingGoal.id == goal_id) if goal_id
-        else select(TrainingGoal).where(TrainingGoal.active == True).limit(1)
-    )
-    goal = result.scalar_one_or_none()
+    goal = await _find_goal(db, goal_id)
     if not goal:
         raise HTTPException(status_code=404, detail="No active goal found")
 
@@ -2331,11 +2469,7 @@ async def generate_week(request: Request, db: AsyncSession = Depends(get_db)):
     if not CONFIG.get("anthropic_api_key"):
         raise HTTPException(status_code=400, detail="Anthropic API key not configured")
 
-    result = await db.execute(
-        select(TrainingGoal).where(TrainingGoal.id == goal_id) if goal_id
-        else select(TrainingGoal).where(TrainingGoal.active == True).limit(1)
-    )
-    goal = result.scalar_one_or_none()
+    goal = await _find_goal(db, goal_id)
     if not goal:
         raise HTTPException(status_code=400, detail="No active training goal found")
 

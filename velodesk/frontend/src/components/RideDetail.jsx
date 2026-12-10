@@ -229,7 +229,7 @@ export default function RideDetail({ activityId, onClose }) {
 
             <Section title={`Detected intervals (${analysis.intervals.length})`}>
               {analysis.intervals.length === 0 ? (
-                <Empty>No efforts of 3+ min above 90% FTP.</Empty>
+                <Empty>No efforts of 3+ min above 90% or 76% FTP.</Empty>
               ) : (
                 <table className="ride-table">
                   <thead><tr><th>#</th><th>Start</th><th>Length</th><th>NP</th><th>%FTP</th><th>HR</th><th>Cadence</th><th>EF</th></tr></thead>

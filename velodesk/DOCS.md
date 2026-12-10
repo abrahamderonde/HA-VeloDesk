@@ -93,7 +93,7 @@ Every sync recalculates the type, except for types you changed manually.
 
 Sync runs nightly at 3:00 AM; deleted Garmin workouts are never auto-removed from the library, only manually via the Bibliotheek page. The list is sorted by last added, so new workouts appear on top and are easy to rate.
 
-**Scan duplicates** finds workouts with identical interval structure (names are ignored). The older entry is kept, so existing stars survive (a rating on the newer one is copied only if the older has none), and it moves to the top of the list with a fresh date. The newer Garmin workout ID is remembered so later syncs don't re-import it.
+**Scan duplicates** merges two kinds of copies. Workouts with an identical interval structure (names ignored) keep the older entry. Copies with the same name and structure but with all power targets scaled to a different FTP keep the most recently created Garmin workout. Stars, manual labels and use counts are carried over, the kept entry moves to the top of the list, and the removed Garmin workout IDs are remembered so later syncs don't re-import them.
 
 ---
 
@@ -121,7 +121,7 @@ Click **Ride analysis** on an activity in the Calendar, or click an activity on 
 - Pacing: VI, IF (NP / FTP in effect on the ride date) and kJ per power zone
 - Durability: decoupling drift per hour and hourly EF trend (first 10 minutes and pauses are excluded)
 - W' balance: Skiba differential model, using the latest CP and W' estimate
-- Intervals: efforts of 3+ minutes above 90% FTP
+- Intervals: efforts of 3+ minutes above 90% FTP; if there are none, efforts of 3+ minutes above 76% FTP (tempo)
 - Climbs: gradient above 3% and more than 10 m elevation gain, with VAM and average W/kg
 
 **Existing rides:** streams are stored on import from now on. For rides imported earlier, go to **Settings → Garmin Activity Import → Backfill ride streams**. Rides without a power meter, indoor/trainer rides and manual activities have no streams and show no analysis.
