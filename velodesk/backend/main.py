@@ -367,6 +367,13 @@ async def delete_workout_library_entry(entry_id: int, db: AsyncSession = Depends
     entry = result.scalar_one_or_none()
     if not entry:
         raise HTTPException(status_code=404, detail="Workout not found")
+    ignored = await db.execute(
+        select(WorkoutLibraryIgnored.id).where(
+            WorkoutLibraryIgnored.garmin_workout_id == entry.garmin_workout_id
+        )
+    )
+    if ignored.scalar_one_or_none() is None:
+        db.add(WorkoutLibraryIgnored(garmin_workout_id=entry.garmin_workout_id))
     await db.delete(entry)
     await db.commit()
     return {"status": "deleted"}

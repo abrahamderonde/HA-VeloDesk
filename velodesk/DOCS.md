@@ -91,7 +91,7 @@ Each workout also gets a type based on the time spent in power zones. The first 
 
 Every sync recalculates the type, except for types you changed manually.
 
-Sync runs nightly at 3:00 AM; deleted Garmin workouts are never auto-removed from the library, only manually via the Bibliotheek page. The list is sorted by last added, so new workouts appear on top and are easy to rate.
+Sync runs nightly at 3:00 AM; deleted Garmin workouts are never auto-removed from the library, only manually via the Bibliotheek page. Manually deleted entries are remembered, so later syncs don't re-import them. The list is sorted by last added, so new workouts appear on top and are easy to rate.
 
 **Scan duplicates** merges two kinds of copies. Workouts with an identical interval structure (names ignored) keep the older entry. Copies with the same name and structure but with all power targets scaled to a different FTP keep the most recently created Garmin workout. Stars, manual labels and use counts are carried over, the kept entry moves to the top of the list, and the removed Garmin workout IDs are remembered so later syncs don't re-import them.
 
