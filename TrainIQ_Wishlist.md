@@ -37,22 +37,28 @@ per page:
 Dashboard: 
 - below PMC graph. remove plan labels. The don't add information
 - Form: Label at bottom of Form box should be 'Traing Stress Balance' Full of TSB. Same as CTL and ATL.
+  
 NL Challenge:
 - default color for covered municipalities to green (house style)
 - for planned routes (new) use orange. For planned municipalities already visited use highlight color (same as highligh per year).
+
 Browser plugin:
 - Use same colors as NL Challenge page
 Eddington
 - tooltip for longest rides (name of ride and date).
 - limit list of longest to 20 rides)
 - add most recent days, similar to longest
+  
 Stats
 - exclude tick boxes now reset selected years. It shouldn't
 - horizontal axis
+  
 Bibliotheek
 - fully in English, as rest of app
+  
 Commutes
 - hide from side bar. Can be accessed from settings
+  
 Settings:
 - Redesign needed. 
 - i see three things: Regular settings, documentation/explaination, repair/debug-settings
