@@ -194,6 +194,22 @@ export default function Settings() {
   const [ftpInput, setFtpInput] = useState('')
   const [ftpSaving, setFtpSaving] = useState(false)
   const [ftpMsg, setFtpMsg] = useState(null)
+  const [step, setStep] = useState('')
+  const [stepMsg, setStepMsg] = useState(null)
+
+  useEffect(() => {
+    fetch('/trainiq/ftp-review/settings').then(r => r.json()).then(d => setStep(String(d.step))).catch(() => {})
+  }, [])
+
+  const saveStep = async () => {
+    const res = await fetch('/trainiq/ftp-review/settings', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ step: parseInt(step, 10) }),
+    })
+    setStepMsg(res.ok ? 'Saved ✓' : 'Enter a value between 0 and 20W')
+    setTimeout(() => setStepMsg(null), 3000)
+  }
 
   useEffect(() => {
     fetch('/trainiq/settings').then(r => r.json()).then(setConfig).catch(() => {})
@@ -363,6 +379,26 @@ export default function Settings() {
               </button>
             )}
             {ftpMsg && <span style={{ fontSize: 13, color: ftpMsg.includes('✓') ? '#22c55e' : '#f97316' }}>{ftpMsg}</span>}
+          </div>
+
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12, fontSize: 13 }}>
+            <label htmlFor="ftp-step" style={{ color: 'var(--muted)' }}>FTP step after threshold rides (W)</label>
+            <input
+              id="ftp-step"
+              type="number"
+              min="0"
+              max="20"
+              value={step}
+              onChange={e => setStep(e.target.value)}
+              style={{
+                background: 'var(--surface2)', border: '1px solid var(--border)',
+                borderRadius: 6, padding: '7px 12px', color: 'var(--text)',
+                fontSize: 14, width: 80,
+              }}
+            />
+            <button className="btn btn-ghost btn-sm" onClick={saveStep}>Save step</button>
+            {stepMsg && <span style={{ color: stepMsg.includes('✓') ? '#22c55e' : '#f97316' }}>{stepMsg}</span>}
+            <div style={{ width: '100%', fontSize: 12, color: 'var(--muted)' }}>0 turns the question off.</div>
           </div>
 
           <div style={{ fontSize: 12, color: 'var(--muted)', lineHeight: 1.7, borderTop: '1px solid var(--border)', paddingTop: 12 }}>

@@ -61,6 +61,10 @@ For every imported activity VeloDesk uses the first available source:
 2. **Heart rate** – hrTSS, used when power is missing or unusable (e.g. a power meter failure)
 3. **Estimate** – based on sport type and duration, when neither is available
 
+**Planned workouts and real rides:** marking a planned workout as done links the Garmin ride of that day (similar duration, not a commute) and uses its TSS; typed TSS and duration are ignored in that case. Without a matching ride a synthetic activity is created, which is replaced once the real ride is synced. Synthetic commutes are replaced when a ride labelled as commute exists on that day.
+
+To clean up older double entries, open `/trainiq/debug/reconcile-synthetic` for a preview and `/trainiq/debug/reconcile-synthetic?apply=true` to apply it.
+
 ---
 
 ## 6. Start and Import Garmin Activities
@@ -174,6 +178,27 @@ claude mcp add --transport http velodesk http://homeassistant.local:8088/mcp
 | `get_workout_library` | Garmin workout library, filterable |
 
 All tools are read-only: nothing can be generated, changed, deleted or exported to Garmin through MCP.
+
+---
+
+## 12. FTP Check
+
+After a planned threshold or sweetspot ride, VeloDesk asks how hard the blocks felt and may propose a small FTP change. Nothing changes until you accept it.
+
+**When it asks**
+- The planned workout has blocks of 8 minutes or longer at 88–105% FTP, at least 20 minutes in total
+- A synced, non-commute ride with power exists on the planned date, at most 3 days old
+- At most once per 14 days, and not for rides older than your latest FTP change
+
+**What it compares:** each planned block is matched to the best power effort of the same length in the ride.
+
+| Proposal | Conditions |
+|---|---|
+| Up | All blocks at least 98% of the low target, RPE 7 or lower, heart rate drift within the blocks under 5% (skipped without heart rate) |
+| Down | A block below 95% of the low target or RPE 9–10, without heat, poor sleep or illness, and TSB above −20 |
+| No change | Everything else |
+
+Set the step size (default 3 W, 0 turns it off) under **Settings → Critical Power vs FTP**. An accepted change is stored as a dated FTP entry. Workouts already sent to Garmin keep their old watts until exported again.
 
 ---
 
