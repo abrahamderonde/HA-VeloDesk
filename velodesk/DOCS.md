@@ -72,7 +72,7 @@ To clean up older double entries, open `/trainiq/debug/reconcile-synthetic` for 
 1. Click **Start** on the app
 2. Open **VeloDesk** in the HA sidebar
 3. Go to **Settings** and check that Garmin tokens are found
-4. Click **Import full year** or **Import 5 years**, then **Backfill GPS**
+4. Click **Import full year** or **Import 5 years**, then **Backfill GPS** under **Repair & debug**
 
 Activities also sync automatically every night at 01:00.
 
@@ -97,7 +97,7 @@ Every sync recalculates the type, except for types you changed manually.
 
 Sync runs nightly at 3:00 AM; deleted Garmin workouts are never auto-removed from the library, only manually via the Bibliotheek page. Manually deleted entries are remembered, so later syncs don't re-import them. The list is sorted by last added, so new workouts appear on top and are easy to rate.
 
-**Scan duplicates** merges two kinds of copies. Workouts with an identical interval structure (names ignored) keep the older entry. Copies with the same name and structure but with all power targets scaled to a different FTP keep the most recently created Garmin workout. Stars, manual labels and use counts are carried over, the kept entry moves to the top of the list, and the removed Garmin workout IDs are remembered so later syncs don't re-import them.
+**Settings → Repair & debug → Remove duplicate library workouts** merges two kinds of copies. Workouts with an identical interval structure (names ignored) keep the older entry. Copies with the same name and structure but with all power targets scaled to a different FTP keep the most recently created Garmin workout. Stars, manual labels and use counts are carried over, the kept entry moves to the top of the list, and the removed Garmin workout IDs are remembered so later syncs don't re-import them.
 
 ---
 
@@ -105,13 +105,13 @@ Sync runs nightly at 3:00 AM; deleted Garmin workouts are never auto-removed fro
 
 The gemeente map loads Dutch municipal boundaries from [PDOK](https://www.pdok.nl) (Dutch government open geodata) the first time you open that page. This download is cached locally — it only happens once.
 
-After your Garmin history is imported, go to **Gemeenten** → **Re-scan activities** to detect which municipalities your rides have passed through.
+Municipalities are detected after each sync. To check all rides again, use **Settings → Repair & debug → Re-scan municipalities**.
 
 ---
 
 ## 9. Power Curve Durability
 
-The Power page can filter the power curve to the part of each ride after 1000 or 2000 kJ of accumulated work, showing how much power you can still produce when fatigued. These curves are calculated nightly (or via **Recalculate**) from the stored power streams of the last 60 days. CP/FTP estimation and the ideal curve always use the fresh (0 kJ) curve.
+The Power page can filter the power curve to the part of each ride after 1000 or 2000 kJ of accumulated work, showing how much power you can still produce when fatigued. These curves are calculated nightly (or via **Settings → Repair & debug**) from the stored power streams of the last 60 days. CP/FTP estimation and the ideal curve always use the fresh (0 kJ) curve.
 
 ---
 
@@ -128,7 +128,7 @@ Click **Ride analysis** on an activity in the Calendar, or click an activity on 
 - Intervals: efforts of 3+ minutes above 90% FTP; if there are none, efforts of 3+ minutes above 76% FTP (tempo)
 - Climbs: gradient above 3% and more than 10 m elevation gain, with VAM and average W/kg
 
-**Existing rides:** streams are stored on import from now on. For rides imported earlier, go to **Settings → Garmin Activity Import → Backfill ride streams**. Rides without a power meter, indoor/trainer rides and manual activities have no streams and show no analysis.
+**Existing rides:** streams are stored on import from now on. For rides imported earlier, go to **Settings → Repair & debug → Backfill ride streams**. Rides without a power meter, indoor/trainer rides and manual activities have no streams and show no analysis.
 
 ---
 

@@ -16,19 +16,11 @@ const WEEK_TO_MONTH = {
   27: 'Jul', 31: 'Aug', 36: 'Sep', 40: 'Oct', 44: 'Nov', 49: 'Dec'
 }
 
-function weekLabel(week) {
-  return WEEK_TO_MONTH[week] || ''
-}
+const WEEK_TICKS = Object.keys(WEEK_TO_MONTH).map(Number)
 
 // Day-of-year labels
 const DOY_TO_MONTH = { 1: 'Jan', 32: 'Feb', 60: 'Mar', 91: 'Apr', 121: 'May', 152: 'Jun', 182: 'Jul', 213: 'Aug', 244: 'Sep', 274: 'Oct', 305: 'Nov', 335: 'Dec' }
-function doyLabel(doy) {
-  const entries = Object.entries(DOY_TO_MONTH)
-  for (let i = entries.length - 1; i >= 0; i--) {
-    if (doy >= parseInt(entries[i][0])) return entries[i][1]
-  }
-  return ''
-}
+const DOY_TICKS = Object.keys(DOY_TO_MONTH).map(Number)
 
 export default function Stats() {
   const [distanceData, setDistanceData] = useState({})
@@ -53,10 +45,12 @@ export default function Stats() {
     setDistanceData(dist)
     setPmcData(pmc)
 
-    // Default: show current year + previous year
-    const years = Object.keys(dist).map(Number).sort()
-    const defaultActive = new Set(years.slice(-2).map(String))
-    setActiveYears(defaultActive)
+    // Default: show current year + previous year; keep the user's choice on reload
+    const years = Object.keys(dist).sort()
+    setActiveYears(prev => {
+      const kept = years.filter(y => prev.has(y))
+      return new Set(kept.length ? kept : years.slice(-2))
+    })
     setLoading(false)
   }
 
@@ -76,7 +70,7 @@ export default function Stats() {
   // Build unified week array 1-52
   const distChartData = Array.from({ length: 52 }, (_, i) => {
     const week = i + 1
-    const point = { week, label: weekLabel(week) }
+    const point = { week }
     for (const year of visibleYears) {
       const entry = distanceData[year]?.find(d => d.week === week)
       point[year] = entry?.km ?? null
@@ -87,7 +81,7 @@ export default function Stats() {
   // Cumulative distance per year
   const cumulativeData = Array.from({ length: 52 }, (_, i) => {
     const week = i + 1
-    const point = { week, label: weekLabel(week) }
+    const point = { week }
     for (const year of visibleYears) {
       const weeks = distanceData[year] || []
       const cum = weeks.filter(d => d.week <= week).reduce((s, d) => s + d.km, 0)
@@ -113,7 +107,7 @@ export default function Stats() {
   // Build day-of-year array 1-365
   const pmcChartData = Array.from({ length: 365 }, (_, i) => {
     const doy = i + 1
-    const point = { doy, label: doyLabel(doy) }
+    const point = { doy }
     for (const year of visiblePmcYears) {
       point[year] = pmcByYear[year]?.[doy] ?? null
     }
@@ -183,14 +177,15 @@ export default function Stats() {
             <ResponsiveContainer width="100%" height={260}>
               <LineChart data={cumulativeData} margin={{ top: 4, right: 8, bottom: 0, left: -10 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                <XAxis dataKey="label" tick={{ fontSize: 11, fill: 'var(--muted)' }}
-                  ticks={Object.keys(WEEK_TO_MONTH).map(Number)}
-                  tickFormatter={(_, i) => cumulativeData[i]?.label || ''}
+                <XAxis dataKey="week" tick={{ fontSize: 11, fill: 'var(--muted)' }}
+                  ticks={WEEK_TICKS} interval="preserveStartEnd"
+                  tickFormatter={w => WEEK_TO_MONTH[w] || ''}
                 />
                 <YAxis tick={{ fontSize: 11, fill: 'var(--muted)' }} unit="km" />
                 <Tooltip
                   contentStyle={{ background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 12 }}
                   formatter={(v, name) => [v ? `${v} km` : '—', name]}
+                  labelFormatter={w => `Week ${w}`}
                 />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
                 {visibleYears.map(year => (
@@ -211,14 +206,15 @@ export default function Stats() {
             <ResponsiveContainer width="100%" height={220}>
               <BarChart data={distChartData} margin={{ top: 4, right: 8, bottom: 0, left: -10 }} barCategoryGap="20%">
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                <XAxis dataKey="label" tick={{ fontSize: 11, fill: 'var(--muted)' }}
-                  ticks={Object.keys(WEEK_TO_MONTH).map(Number)}
-                  tickFormatter={(_, i) => distChartData[i]?.label || ''}
+                <XAxis dataKey="week" tick={{ fontSize: 11, fill: 'var(--muted)' }}
+                  ticks={WEEK_TICKS} interval="preserveStartEnd"
+                  tickFormatter={w => WEEK_TO_MONTH[w] || ''}
                 />
                 <YAxis tick={{ fontSize: 11, fill: 'var(--muted)' }} unit="km" />
                 <Tooltip
                   contentStyle={{ background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 12 }}
                   formatter={(v, name) => [v ? `${v} km` : '—', name]}
+                  labelFormatter={w => `Week ${w}`}
                 />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
                 {visibleYears.map(year => (
@@ -237,15 +233,16 @@ export default function Stats() {
             <ResponsiveContainer width="100%" height={280}>
               <LineChart data={pmcChartData} margin={{ top: 4, right: 8, bottom: 0, left: -10 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                <XAxis dataKey="label"
-                  ticks={Object.keys(DOY_TO_MONTH).map(Number)}
-                  tickFormatter={(_, i) => pmcChartData[i]?.label || ''}
+                <XAxis dataKey="doy"
+                  ticks={DOY_TICKS} interval="preserveStartEnd"
+                  tickFormatter={d => DOY_TO_MONTH[d] || ''}
                   tick={{ fontSize: 11, fill: 'var(--muted)' }}
                 />
                 <YAxis tick={{ fontSize: 11, fill: 'var(--muted)' }} />
                 <Tooltip
                   contentStyle={{ background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 12 }}
                   formatter={(v, name) => [v ? v.toFixed(1) : '—', `CTL ${name}`]}
+                  labelFormatter={d => `Day ${d}`}
                 />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
                 <ReferenceLine x={todayDoy} stroke="var(--muted)" strokeDasharray="4 4"

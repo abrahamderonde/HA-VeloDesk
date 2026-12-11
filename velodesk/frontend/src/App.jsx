@@ -14,7 +14,7 @@ import WorkoutLibrary from './pages/WorkoutLibrary'
 import {
   LayoutDashboard, Calendar as CalIcon, TrendingUp,
   Zap, Target, Settings as SettingsIcon,
-  Map, Award, Bike, BarChart2, Menu, X, Library
+  Map, Award, BarChart2, Menu, X, Library
 } from 'lucide-react'
 import './index.css'
 import FtpReviewPopup from './components/FtpReviewPopup'
@@ -32,8 +32,7 @@ const NAV = [
   { to: '/gemeenten',    icon: Map,              label: 'NL Challenge'  },
   { to: '/eddington',    icon: Award,            label: 'Eddington'  },
   { to: '/stats',        icon: BarChart2,        label: 'Stats'      },
-  { to: '/workout-library', icon: Library,       label: 'Bibliotheek' },
-  { to: '/commutes',     icon: Bike,             label: 'Commutes'   },
+  { to: '/workout-library', icon: Library,       label: 'Library'    },
   { to: '/settings',     icon: SettingsIcon,     label: 'Settings'   },
 ]
 

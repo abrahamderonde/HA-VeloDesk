@@ -258,16 +258,8 @@ export default function PowerCurve() {
         <div className="empty-state">
           <p>No power data available yet.</p>
           <p style={{ marginTop: 8, fontSize: 13 }}>
-            Power data exists in the database — try clicking Recalculate on the Dashboard,
-            or check the browser console for errors.
+            The curve is calculated every night. To rebuild it now, use Settings → Repair &amp; debug.
           </p>
-          <button className="btn btn-primary" style={{ marginTop: 16 }}
-            onClick={async () => {
-              await fetch('/trainiq/analytics/recalculate', { method: 'POST' })
-              setTimeout(() => window.location.reload(), 3000)
-            }}>
-            Recalculate Power Curve
-          </button>
         </div>
       ) : (
         <div className="card">

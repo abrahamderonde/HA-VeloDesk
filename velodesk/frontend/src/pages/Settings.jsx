@@ -1,4 +1,8 @@
 import { useState, useEffect } from 'react'
+import { Link } from 'react-router-dom'
+
+const DOCS_URL = 'https://github.com/abrahamderonde/HA-VeloDesk/blob/main/velodesk/DOCS.md'
+const BLOCK_TITLE = { fontSize: 16, margin: '8px 0 12px' }
 
 function GarminImportCard() {
   const [status, setStatus] = useState(null)
@@ -42,7 +46,7 @@ function GarminImportCard() {
         <div style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 14, lineHeight: 1.7,
                       background: 'var(--surface2)', borderRadius: 6, padding: '10px 12px' }}>
           Run <code>example.py</code> from python-garminconnect on your PC, then copy the token file to HA:<br/>
-          <code style={{ color: 'var(--accent)' }}>
+          <code style={{ color: 'var(--accent)', overflowWrap: 'anywhere' }}>
             scp ~/.garminconnect/garmin_tokens.json root@homeassistant.local:/config/strava_training/garmin_tokens/
           </code>
         </div>
@@ -71,38 +75,6 @@ function GarminImportCard() {
         >
           Import 5 years
         </button>
-        <button
-          className="btn btn-ghost btn-sm"
-          onClick={() => doImport('backfill-latlng', 'GPS backfill')}
-          disabled={!authenticated || importing}
-          title="Fetch GPS tracks for already-imported rides — needed for NL Challenge / gemeente detection"
-        >
-          🗺️ Backfill GPS
-        </button>
-        <button
-          className="btn btn-ghost btn-sm"
-          onClick={() => doImport('recalculate-tss', 'TSS recalculation')}
-          disabled={!authenticated || importing}
-          title="Recalculate TSS using real Normalized Power and the FTP in effect on each activity date"
-        >
-          🔄 Recalculate TSS
-        </button>
-        <button
-          className="btn btn-ghost btn-sm"
-          onClick={() => doImport('backfill-missing-power?days=30', 'Missing power check')}
-          disabled={!authenticated || importing}
-          title="Re-check recent activities with no power data — Garmin sometimes omits it right after sync"
-        >
-          ⚡ Recover Missing Power
-        </button>
-        <button
-          className="btn btn-ghost btn-sm"
-          onClick={() => doImport('backfill-streams?days=365', 'Ride streams backfill')}
-          disabled={!authenticated || importing}
-          title="Fetch HR, cadence, altitude and distance streams for already-imported rides — needed for ride analysis"
-        >
-          📈 Backfill ride streams
-        </button>
       </div>
 
       {msg && (
@@ -116,6 +88,91 @@ function GarminImportCard() {
   )
 }
 
+
+const REPAIR_ACTIONS = [
+  ['/trainiq/garmin/backfill-latlng', '🗺️ Backfill GPS', 'Fetch GPS tracks for imported rides, needed for the NL Challenge'],
+  ['/trainiq/garmin/backfill-streams?days=365', '📈 Backfill ride streams', 'Fetch HR, cadence, altitude and distance streams, needed for ride analysis'],
+  ['/trainiq/garmin/backfill-missing-power?days=30', '⚡ Recover missing power', 'Re-check recent rides without power data'],
+  ['/trainiq/garmin/recalculate-tss', '🔄 Recalculate TSS', 'Use Normalized Power and the FTP in effect on each activity date'],
+  ['/trainiq/analytics/recalculate', '📊 Recalculate PMC and power curve', 'Rebuild fitness, fatigue, form, power curve and CP'],
+  ['/trainiq/gemeenten/scan-all', '📍 Re-scan municipalities', 'Check all rides with GPS again'],
+  ['/trainiq/workout-library/dedupe', '🧹 Remove duplicate library workouts', 'Merge identical workouts in the library'],
+]
+
+const ENDPOINTS = [
+  ['/trainiq/debug/tss-detail?days=30', 'TSS per activity with warnings'],
+  ['/trainiq/debug/tss-stats', 'TSS sources'],
+  ['/trainiq/debug/power-stats', 'Power data coverage'],
+  ['/trainiq/debug/latlng-stats', 'GPS data coverage'],
+  ['/trainiq/debug/cp-fit-detail', 'Data behind the CP estimate'],
+  ['/trainiq/debug/workout-library-matrix', 'Library workouts side by side'],
+  ['/trainiq/debug/garmin-tokens', 'Garmin token files'],
+  ['/trainiq/debug/reconcile-synthetic', 'Preview of synthetic rides that duplicate a real ride'],
+]
+
+const MANUAL_ENDPOINTS = [
+  ['/trainiq/debug/day-activities?date=YYYY-MM-DD', 'All activities on one day'],
+  ['/trainiq/debug/workout-library-raw/{library_id}', 'Raw Garmin data of a library workout'],
+  ['/trainiq/debug/stream-test?activity_id={id}', 'Fetch the streams of one activity'],
+  ['/trainiq/debug/reconcile-synthetic?apply=true', 'Deletes the synthetic duplicates in the preview'],
+  ['/trainiq/garmin/cleanup-power-streams', 'Changes data: removes unusable power streams and recalculates'],
+]
+
+function RepairCard() {
+  const [msg, setMsg] = useState(null)
+  const [busy, setBusy] = useState(false)
+
+  const run = async (url, label) => {
+    setBusy(true)
+    setMsg(`${label} started…`)
+    try {
+      const res = await fetch(url, { method: 'POST' })
+      if (!res.ok) throw new Error()
+      const d = await res.json()
+      setMsg(d.duplicates_removed !== undefined
+        ? `Removed ${d.duplicates_removed} duplicate(s)`
+        : `${label} started — check the logs for progress`)
+    } catch { setMsg(`${label} failed`) }
+    setBusy(false)
+  }
+
+  return (
+    <div className="card">
+      <div className="card-title">Repair actions</div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        {REPAIR_ACTIONS.map(([url, label, help]) => (
+          <button key={url} className="btn btn-ghost btn-sm" title={help} disabled={busy} onClick={() => run(url, label)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {msg && <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 10 }}>{msg}</div>}
+    </div>
+  )
+}
+
+function EndpointsCard() {
+  const row = { padding: '6px 0', borderTop: '1px solid var(--border)', overflowWrap: 'anywhere' }
+  return (
+    <div className="card">
+      <div className="card-title">Endpoints without a screen</div>
+      <div style={{ fontSize: 13 }}>
+        {ENDPOINTS.map(([url, help]) => (
+          <div key={url} style={row}>
+            <a href={url} target="_blank" rel="noreferrer" style={{ color: 'var(--accent-text)' }}><code>{url}</code></a>
+            <div style={{ color: 'var(--muted)' }}>{help}</div>
+          </div>
+        ))}
+        {MANUAL_ENDPOINTS.map(([url, help]) => (
+          <div key={url} style={row}>
+            <code>{url}</code>
+            <div style={{ color: 'var(--muted)' }}>{help}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
 
 function DuplicateFinderCard() {
   const [dupes, setDupes] = useState(null)
@@ -138,10 +195,10 @@ function DuplicateFinderCard() {
   }
 
   return (
-    <div className="card" style={{ marginTop: 24 }}>
+    <div className="card">
       <div className="card-title">Find Duplicate Activities</div>
       <div style={{ fontSize: 13, color: 'var(--muted)', lineHeight: 1.7, marginBottom: 14 }}>
-        <p>If a ride exists twice (for example a legacy Strava row next to its Garmin import), its TSS is counted twice in the PMC,
+        <p>If a ride exists twice (for example a manual entry next to its Garmin import), its TSS is counted twice in the PMC,
            causing days to show inflated (often ~2×) training load.</p>
         <p style={{ marginTop: 8 }}>This scans for same-day activities with near-identical duration — a strong signal of the same ride imported twice.</p>
       </div>
@@ -163,8 +220,8 @@ function DuplicateFinderCard() {
                 <div key={act.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                   padding: '6px 0', borderTop: idx === 1 ? '1px solid var(--border)' : 'none' }}>
                   <div style={{ fontSize: 13 }}>
-                    <span style={{ color: act.source === 'garmin' ? '#3b82f6' : '#fc5200', fontWeight: 600, marginRight: 6 }}>
-                      {act.source === 'garmin' ? '⌚ Garmin' : '🟠 Strava'}
+                    <span style={{ color: act.source === 'garmin' ? '#3b82f6' : 'var(--muted)', fontWeight: 600, marginRight: 6 }}>
+                      {act.source === 'garmin' ? '⌚ Garmin' : 'Other'}
                     </span>
                     {act.name} — {act.elapsed_min}min, TSS {act.tss?.toFixed(0) ?? '—'}
                   </div>
@@ -266,6 +323,7 @@ export default function Settings() {
         <p className="page-subtitle">Connections and configuration</p>
       </div>
 
+      <h2 style={BLOCK_TITLE}>Settings</h2>
       <div className="section-grid">
         {/* Garmin Activity Import */}
         <div className="card">
@@ -401,7 +459,14 @@ export default function Settings() {
             <div style={{ width: '100%', fontSize: 12, color: 'var(--muted)' }}>0 turns the question off.</div>
           </div>
 
-          <div style={{ fontSize: 12, color: 'var(--muted)', lineHeight: 1.7, borderTop: '1px solid var(--border)', paddingTop: 12 }}>
+        </div>
+      </div>
+
+      <h2 style={BLOCK_TITLE}>Documentation</h2>
+      <div className="section-grid">
+        <div className="card">
+          <div className="card-title">CP and FTP</div>
+          <div style={{ fontSize: 13, color: 'var(--muted)', lineHeight: 1.7 }}>
             <strong>CP</strong> uses Morton's 3-parameter critical power model (1996). When you have one good
             maximal effort of 3-30 minutes in the last 60 days, CP is solved directly from that single effort,
             which is much more reliable if you don't regularly do repeated max-effort tests of varying duration.
@@ -421,9 +486,25 @@ export default function Settings() {
             <p style={{ marginTop: 8 }}><strong>No data:</strong> Estimated from activity type and duration</p>
           </div>
         </div>
+        <div className="card">
+          <div className="card-title">Full documentation</div>
+          <a href={DOCS_URL} target="_blank" rel="noreferrer" className="btn btn-ghost btn-sm">Open the docs on GitHub</a>
+        </div>
       </div>
 
-      <DuplicateFinderCard />
+      <h2 style={BLOCK_TITLE}>Repair &amp; debug</h2>
+      <div className="section-grid">
+        <RepairCard />
+        <div className="card">
+          <div className="card-title">Historical Commute Generator</div>
+          <div style={{ fontSize: 13, color: 'var(--muted)', lineHeight: 1.7, marginBottom: 12 }}>
+            One-off database repair: backfills synthetic commutes to improve CTL accuracy.
+          </div>
+          <Link to="/commutes" className="btn btn-ghost btn-sm">Open commute generator</Link>
+        </div>
+        <DuplicateFinderCard />
+        <EndpointsCard />
+      </div>
 
     </div>
   )

@@ -72,7 +72,7 @@ export default function WorkoutProfileChart({ intervals, ftp, height = 160 }) {
   const gradientId = useMemo(() => `wprofile-${Math.random().toString(36).slice(2)}`, [])
 
   if (!segments.length || total <= 0) {
-    return <div style={{ fontSize: 12, color: 'var(--muted)', padding: '8px 0' }}>Geen intervaldata beschikbaar.</div>
+    return <div style={{ fontSize: 12, color: 'var(--muted)', padding: '8px 0' }}>No interval data available.</div>
   }
 
   const maxPower = Math.max(...segments.map(s => s.power), ftp || 0) * 1.1

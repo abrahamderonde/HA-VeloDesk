@@ -18,11 +18,11 @@ Works in Google Chrome and Microsoft Edge (both Chromium-based, same package).
 
 | Colour | Meaning |
 |---|---|
-| Green | New gemeente on the route |
-| Red | Already visited gemeente on the route |
+| Orange | New gemeente on the route |
+| Blue | Already visited gemeente on the route |
 | Yellow | Not visited, close to the route (within the configured radius) |
-| Orange | Visited |
-| Blue | Not visited |
+| Green | Visited |
+| Grey | Not visited |
 
 Gemeenten on or near the route get a thicker outline and a stronger fill. Gemeente names are shown from zoom level 9.
 

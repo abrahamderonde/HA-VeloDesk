@@ -4,6 +4,7 @@ import {
   Tooltip, ResponsiveContainer, ReferenceLine, Cell, Line, ComposedChart
 } from 'recharts'
 import { Award } from 'lucide-react'
+import { format, parseISO } from 'date-fns'
 
 const CustomTooltip = ({ active, payload }) => {
   if (!active || !payload?.length) return null
@@ -24,6 +25,28 @@ const CustomTooltip = ({ active, payload }) => {
   )
 }
 
+function DayList({ title, days, e, nextE }) {
+  if (!days?.length) return null
+  return (
+    <div className="card" style={{ marginBottom: 24 }}>
+      <div className="card-title">{title}</div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+        {days.map(({ date, km, names }) => (
+          <div key={date} title={`${names.join(', ')}\n${format(parseISO(date), 'EEE d MMM yyyy')}`} style={{
+            fontFamily: 'var(--font-mono)', fontSize: 13,
+            padding: '5px 12px', borderRadius: 20,
+            background: km >= nextE ? 'rgba(37,133,90,0.18)' : km >= e ? 'rgba(59,130,246,0.15)' : 'var(--surface2)',
+            color: km >= nextE ? 'var(--accent-text)' : km >= e ? 'var(--accent2)' : 'var(--muted)',
+            border: `1px solid ${km >= nextE ? 'rgba(37,133,90,0.45)' : 'var(--border)'}`,
+          }}>
+            {km} km
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export default function Eddington() {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -40,7 +63,7 @@ export default function Eddington() {
   if (!data) return <div className="empty-state">No cycling data available</div>
 
   const { e, next_e, rides_needed, gap_progress, initial_gap,
-          total_riding_days, histogram, top_days } = data
+          total_riding_days, histogram, top_days, longest_days, recent_days } = data
 
   // Stable countdown: gap_progress / initial_gap (e.g. "2 / 3 rides")
   // initial_gap is recorded once when this next_e target was first observed,
@@ -127,7 +150,7 @@ export default function Eddington() {
           <div>
             <div className="card-title" style={{ marginBottom: 2 }}>Distance Frequency</div>
             <div style={{ fontSize: 12, color: 'var(--muted)' }}>
-              Orange bars = achieved · Grey line = target (n=n) · Gap shows what's still needed
+              Green bars = achieved · Grey line = target (n=n) · Gap shows what's still needed
             </div>
           </div>
           <div style={{ display: 'flex', gap: 6 }}>
@@ -189,25 +212,8 @@ export default function Eddington() {
         </div>
       </div>
 
-      {/* Top days */}
-      {top_days?.length > 0 && (
-        <div className="card">
-          <div className="card-title">Your Longest Days</div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-            {top_days.slice(0, 30).map((km, i) => (
-              <div key={i} style={{
-                fontFamily: 'var(--font-mono)', fontSize: 13,
-                padding: '5px 12px', borderRadius: 20,
-                background: km >= next_e ? 'rgba(249,115,22,0.15)' : km >= e ? 'rgba(59,130,246,0.15)' : 'var(--surface2)',
-                color: km >= next_e ? 'var(--accent)' : km >= e ? 'var(--accent2)' : 'var(--muted)',
-                border: `1px solid ${km >= next_e ? 'rgba(249,115,22,0.3)' : 'var(--border)'}`,
-              }}>
-                {km} km
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      <DayList title="Your Longest Days" days={longest_days} e={e} nextE={next_e} />
+      <DayList title="Most Recent Days" days={recent_days} e={e} nextE={next_e} />
     </div>
   )
 }

@@ -1,5 +1,5 @@
 """
-Main FastAPI application for Strava Training Platform.
+Main FastAPI application for VeloDesk.
 """
 import os
 import re
@@ -23,7 +23,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 from fastapi import UploadFile, File
 from .models.database import (
     init_db, get_db, Activity, TrainingMetrics, PowerCurve,
-    FTPEstimate, PlannedWorkout, TrainingGoal, StravaToken,
+    FTPEstimate, PlannedWorkout, TrainingGoal,
     VisitedGemeente, WorkoutLibrary, WorkoutLibraryIgnored, FTPHistory, FTPReview,
 )
 from .services.garmin_import_service import GarminImportService
@@ -101,7 +101,7 @@ async def lifespan(app: FastAPI):
         logger.error("Startup PMC recalculation failed: %s", e)
     mqtt_service = MqttService(CONFIG, handle_mqtt_command)
     mqtt_task = asyncio.create_task(mqtt_service.run())
-    logger.info("Strava Training Platform started")
+    logger.info("VeloDesk started")
     async with mcp.session_manager.run():
         yield
     mqtt_task.cancel()
@@ -112,7 +112,7 @@ async def lifespan(app: FastAPI):
     scheduler.shutdown()
 
 app = FastAPI(
-    title="Strava Training Platform",
+    title="VeloDesk",
     version="1.0.0",
     lifespan=lifespan,
 )
@@ -252,6 +252,7 @@ async def run_garmin_sync(days: int) -> Dict[str, Any]:
         replaced = await reconcile_synthetic(db)
         if result.get("imported", 0) > 0 or replaced:
             await recalculate_pmc(db)
+        await _scan_recent_gemeenten(db, days=14)
         return result
 
 
@@ -1012,6 +1013,7 @@ async def garmin_import_recent(background_tasks: BackgroundTasks):
             recovered = await _recover_missing_power(db, svc, days=14)
             if recovered:
                 logger.info("Garmin recent import: recovered power for %d activities", recovered)
+            await _scan_recent_gemeenten(db, days=14)
     background_tasks.add_task(_import)
     return {"status": "Import started", "note": "Check logs for progress"}
 
@@ -1037,6 +1039,7 @@ async def garmin_import_history(
             replaced = await reconcile_synthetic(db)
             if result.get("imported", 0) > 0 or replaced:
                 await recalculate_pmc(db)
+            await _scan_recent_gemeenten(db, days=days)
     background_tasks.add_task(_import)
     return {"status": f"History import started for last {days} days"}
 
@@ -1085,8 +1088,7 @@ async def debug_day_activities(date: str, db: AsyncSession = Depends(get_db)):
 @app.get("/trainiq/debug/find-duplicates")
 async def find_duplicate_activities(db: AsyncSession = Depends(get_db)):
     """Find activities that likely represent the same real-world ride imported
-    twice — once via Strava (positive strava_id) and once via Garmin (negative
-    strava_id) — by matching same date + similar duration. These cause TSS to
+    twice (e.g. a legacy or manual row next to its Garmin import) by matching same date + similar duration. These cause TSS to
     be double-counted in the PMC."""
     result = await db.execute(
         select(Activity)
@@ -1120,10 +1122,10 @@ async def find_duplicate_activities(db: AsyncSession = Depends(get_db)):
                         "date": day,
                         "activity_1": {"id": a1.id, "strava_id": a1.strava_id, "name": a1.name,
                                        "elapsed_min": t1 // 60, "tss": a1.tss,
-                                       "source": "garmin" if (a1.strava_id or 0) < 0 else "strava"},
+                                       "source": "garmin" if (a1.strava_id or 0) < 0 else "other"},
                         "activity_2": {"id": a2.id, "strava_id": a2.strava_id, "name": a2.name,
                                        "elapsed_min": t2 // 60, "tss": a2.tss,
-                                       "source": "garmin" if (a2.strava_id or 0) < 0 else "strava"},
+                                       "source": "garmin" if (a2.strava_id or 0) < 0 else "other"},
                         "combined_tss": round((a1.tss or 0) + (a2.tss or 0), 1),
                     })
 
@@ -3119,7 +3121,7 @@ async def add_workout_from_library(request: Request, db: AsyncSession = Depends(
     workout = PlannedWorkout(
         date=datetime.fromisoformat(date_str),
         title=lib.name,
-        description=f"Uit workout-bibliotheek ({lib.source})",
+        description=f"From workout library ({'other' if lib.source == 'overig' else lib.source})",
         workout_type=lib.workout_type or "endurance",
         target_tss=target_tss,
         target_duration_minutes=round(duration_s / 60) if duration_s else None,
@@ -3517,6 +3519,21 @@ async def _scan_all_gemeenten():
         logger.info("Gemeente scan complete")
 
 
+async def _scan_recent_gemeenten(db: AsyncSession, days: int) -> None:
+    result = await db.execute(
+        select(Activity)
+        .where(Activity.start_date >= datetime.now() - timedelta(days=days))
+        .where(Activity.latlng_stream != None)
+        .order_by(Activity.start_date)
+    )
+    try:
+        svc = GemeenteService(db)
+        for activity in result.scalars().all():
+            await svc.process_activity_gemeenten(activity)
+    except Exception as e:
+        logger.error("Municipality detection after sync failed: %s", e)
+
+
 @app.post("/trainiq/gemeenten/check-gpx")
 async def check_gpx(
     file: UploadFile = File(...),
@@ -3539,9 +3556,10 @@ async def get_eddington(db: AsyncSession = Depends(get_db)):
     """
     CYCLING_TYPES = ["Ride", "VirtualRide", "EBikeRide", "MountainBikeRide", "GravelRide"]
     result = await db.execute(
-        select(Activity.start_date, Activity.distance)
+        select(Activity.start_date, Activity.distance, Activity.name)
         .where(Activity.sport_type.in_(CYCLING_TYPES))
         .where(Activity.distance > 0)
+        .order_by(Activity.start_date)
     )
     rows = result.all()
 
@@ -3551,9 +3569,14 @@ async def get_eddington(db: AsyncSession = Depends(get_db)):
     from collections import defaultdict
     # Sum distance per calendar day (multiple rides same day = combined)
     daily_km: dict = defaultdict(float)
+    daily_names: dict = defaultdict(list)
     for row in rows:
         day = row.start_date.strftime("%Y-%m-%d")
         daily_km[day] += (row.distance or 0) / 1000.0
+        daily_names[day].append(row.name or "Untitled")
+
+    def day_entry(day: str) -> Dict[str, Any]:
+        return {"date": day, "km": round(daily_km[day], 1), "names": daily_names[day]}
 
     distances = sorted(daily_km.values(), reverse=True)
 
@@ -3602,7 +3625,9 @@ async def get_eddington(db: AsyncSession = Depends(get_db)):
         "total_rides": len(rows),
         "max_day_km": round(max(distances), 1),
         "histogram": histogram,
-        "top_days": [round(d, 1) for d in distances[:50]],
+        "top_days": [round(d, 1) for d in distances[:20]],
+        "longest_days": [day_entry(d) for d in sorted(daily_km, key=daily_km.get, reverse=True)[:20]],
+        "recent_days": [day_entry(d) for d in sorted(daily_km, reverse=True)[:20]],
     }
 
 @app.patch("/trainiq/eddington/milestone")

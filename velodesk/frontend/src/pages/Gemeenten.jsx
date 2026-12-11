@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
-import { MapPin, RefreshCw, Upload, X, Star, CheckCircle, AlertCircle } from 'lucide-react'
+import { MapPin, Upload, X, Star, CheckCircle, AlertCircle } from 'lucide-react'
+
+const COLORS = { visited: '#25855a', highlight: '#3b82f6', routeNew: '#f97316', open: '#94a3b8' }
 
 export default function Gemeenten() {
   const mapRef = useRef(null)
@@ -11,7 +13,6 @@ export default function Gemeenten() {
   const [visited, setVisited] = useState([])
   const [boundaries, setBoundaries] = useState(null)
   const [loading, setLoading] = useState(true)
-  const [scanning, setScanning] = useState(false)
   const [mapReady, setMapReady] = useState(false)
   const [highlightYear, setHighlightYear] = useState('all')
 
@@ -93,16 +94,17 @@ export default function Gemeenten() {
 
         if (gpxResult) {
           // Route-preview mode
-          if (newCodes.has(code)) return { fillColor: '#22c55e', fillOpacity: 0.5, color: '#166534', weight: 2 }
-          if (alreadyCodes.has(code)) return { fillColor: '#ef4444', fillOpacity: 0.4, color: '#991b1b', weight: 2 }
-          if (visitedAll.has(code)) return { fillColor: '#f97316', fillOpacity: 0.28, color: '#9a3412', weight: 1.3 }
-          return { fillColor: '#94a3b8', fillOpacity: 0.1, color: '#475569', weight: 0.8 }
+          if (newCodes.has(code)) return { fillColor: COLORS.routeNew, fillOpacity: 0.55, color: '#9a3412', weight: 2 }
+          if (alreadyCodes.has(code)) return { fillColor: COLORS.highlight, fillOpacity: 0.5, color: '#1e40af', weight: 2 }
+          if (visitedAll.has(code)) return { fillColor: COLORS.visited, fillOpacity: 0.3, color: '#166534', weight: 1.3 }
+          return { fillColor: COLORS.open, fillOpacity: 0.1, color: '#475569', weight: 0.8 }
         }
 
-        // Normal year-filter mode
-        if (highlighted.has(code)) return { fillColor: '#f97316', fillOpacity: 0.6, color: '#9a3412', weight: 2 }
-        if (visitedAll.has(code) && highlightYear !== 'all') return { fillColor: '#f97316', fillOpacity: 0.2, color: '#c2410c', weight: 1 }
-        return { fillColor: '#94a3b8', fillOpacity: 0.12, color: '#475569', weight: 0.8 }
+        // Normal mode: green for visited, highlight colour for the selected year
+        if (highlightYear !== 'all' && highlighted.has(code)) return { fillColor: COLORS.highlight, fillOpacity: 0.6, color: '#1e40af', weight: 2 }
+        if (highlightYear === 'all' && highlighted.has(code)) return { fillColor: COLORS.visited, fillOpacity: 0.6, color: '#166534', weight: 2 }
+        if (visitedAll.has(code)) return { fillColor: COLORS.visited, fillOpacity: 0.3, color: '#166534', weight: 1 }
+        return { fillColor: COLORS.open, fillOpacity: 0.12, color: '#475569', weight: 0.8 }
       },
       onEachFeature: (feature, layer) => {
         const props = feature.properties || {}
@@ -112,14 +114,14 @@ export default function Gemeenten() {
 
         let statusHtml
         if (gpxResult) {
-          if (newCodes.has(code)) statusHtml = '<span style="color:#22c55e">🌟 New on this route!</span>'
-          else if (alreadyCodes.has(code)) statusHtml = '<span style="color:#ef4444">✓ Already visited (on route)</span>'
-          else if (visitedAll.has(code)) statusHtml = '<span style="color:#f97316">✓ Already visited</span>'
+          if (newCodes.has(code)) statusHtml = '<span style="color:' + COLORS.routeNew + '">🌟 New on this route!</span>'
+          else if (alreadyCodes.has(code)) statusHtml = '<span style="color:' + COLORS.highlight + '">✓ Already visited (on route)</span>'
+          else if (visitedAll.has(code)) statusHtml = '<span style="color:' + COLORS.visited + '">✓ Already visited</span>'
           else statusHtml = '<span style="color:#6b7280">○ Not on this route</span>'
         } else {
           const year = v && v.first_visit ? new Date(v.first_visit).getFullYear() : null
           statusHtml = v
-            ? '<span style="color:#f97316">Visited ' + (year || '') + '</span>'
+            ? '<span style="color:' + COLORS.visited + '">Visited ' + (year || '') + '</span>'
             : '<span style="color:#6b7280">Not yet visited</span>'
         }
         layer.bindTooltip(
@@ -145,17 +147,11 @@ export default function Gemeenten() {
     }
     if (gpxResult?.track_preview?.length > 1) {
       trackLayerRef.current = L.polyline(gpxResult.track_preview, {
-        color: '#1d4ed8', weight: 3, opacity: 0.9
+        color: '#1a2333', weight: 3, opacity: 0.9
       }).addTo(leafletMap.current)
       leafletMap.current.fitBounds(trackLayerRef.current.getBounds(), { padding: [40, 40] })
     }
   }, [gpxResult, mapReady])
-
-  const triggerScan = async () => {
-    setScanning(true)
-    await fetch('/trainiq/gemeenten/scan-all', { method: 'POST' })
-    setTimeout(async () => { await fetchData(); setScanning(false) }, 3000)
-  }
 
   const uploadGpx = async (file) => {
     if (!file || !file.name.endsWith('.gpx')) { setGpxError('Please upload a .gpx file'); return }
@@ -201,10 +197,6 @@ export default function Gemeenten() {
           <h1 className="page-title">Long Term NL Challenge</h1>
           <p className="page-subtitle">Dutch municipalities visited by cycling</p>
         </div>
-        <button className="btn btn-ghost btn-sm" onClick={triggerScan} disabled={scanning}>
-          <RefreshCw size={14} className={scanning ? 'spin' : ''} />
-          {scanning ? 'Scanning…' : 'Re-scan'}
-        </button>
       </div>
 
       <div style={{ display: 'flex', gap: 16, marginBottom: 16, flexWrap: 'wrap', alignItems: 'flex-start' }}>
@@ -238,7 +230,7 @@ export default function Gemeenten() {
             </div>
             <div className="stat-tile">
               <div className="stat-label">🌟 New!</div>
-              <div className="stat-value" style={{ color: '#22c55e' }}>{gpxResult.new_count}</div>
+              <div className="stat-value" style={{ color: COLORS.routeNew }}>{gpxResult.new_count}</div>
             </div>
             <div className="stat-tile">
               <div className="stat-label">Already visited</div>
@@ -255,7 +247,7 @@ export default function Gemeenten() {
             <button onClick={() => { setHighlightYear('all'); clearRoute() }}
               style={{ padding: '3px 10px', borderRadius: 12, border: '1px solid', fontSize: 12, cursor: 'pointer',
                 borderColor: highlightYear === 'all' && !gpxResult ? 'var(--accent)' : 'var(--border)',
-                background: highlightYear === 'all' && !gpxResult ? 'rgba(249,115,22,0.15)' : 'transparent',
+                background: highlightYear === 'all' && !gpxResult ? 'rgba(37,133,90,0.18)' : 'transparent',
                 color: highlightYear === 'all' && !gpxResult ? 'var(--accent)' : 'var(--muted)' }}>
               All
             </button>
@@ -281,7 +273,7 @@ export default function Gemeenten() {
             flex: '1 1 220px', minWidth: 200,
             border: `2px dashed ${dragging ? 'var(--accent)' : 'var(--border)'}`,
             borderRadius: 10, padding: '12px 14px', textAlign: 'center', cursor: 'pointer',
-            background: dragging ? 'rgba(249,115,22,0.06)' : 'var(--card)',
+            background: dragging ? 'rgba(37,133,90,0.08)' : 'var(--card)',
             transition: 'all 0.2s', display: 'flex', flexDirection: 'column',
             alignItems: 'center', justifyContent: 'center',
           }}
@@ -322,15 +314,15 @@ export default function Gemeenten() {
       {gpxResult && (
         <div style={{ display: 'flex', gap: 16, marginBottom: 12, flexWrap: 'wrap', fontSize: 12, color: 'var(--muted)' }}>
           <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-            <span style={{ width: 12, height: 12, borderRadius: 2, background: '#22c55e', display: 'inline-block' }} />
+            <span style={{ width: 12, height: 12, borderRadius: 2, background: COLORS.routeNew, display: 'inline-block' }} />
             New on this route
           </span>
           <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-            <span style={{ width: 12, height: 12, borderRadius: 2, background: '#ef4444', display: 'inline-block' }} />
+            <span style={{ width: 12, height: 12, borderRadius: 2, background: COLORS.highlight, display: 'inline-block' }} />
             Already visited (on route)
           </span>
           <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-            <span style={{ width: 12, height: 12, borderRadius: 2, background: '#f97316', display: 'inline-block' }} />
+            <span style={{ width: 12, height: 12, borderRadius: 2, background: COLORS.visited, display: 'inline-block' }} />
             Previously visited
           </span>
         </div>
@@ -349,15 +341,15 @@ export default function Gemeenten() {
         <div className="card gemeenten-sidebar" style={{ padding: '14px 16px' }}>
           {gpxResult ? (
             <>
-              <div className="card-title" style={{ marginBottom: 10, color: '#22c55e' }}>
+              <div className="card-title" style={{ marginBottom: 10, color: COLORS.routeNew }}>
                 🌟 New gemeenten ({gpxResult.new_count})
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 16 }}>
                 {gpxResult.new_gemeenten?.map(g => (
                   <div key={g.code} style={{ display: 'flex', alignItems: 'center', gap: 8,
-                    padding: '6px 10px', background: 'rgba(34,197,94,0.08)',
-                    border: '1px solid rgba(34,197,94,0.2)', borderRadius: 6, fontSize: 13 }}>
-                    <Star size={12} style={{ color: '#22c55e', flexShrink: 0 }} />
+                    padding: '6px 10px', background: 'rgba(249,115,22,0.08)',
+                    border: '1px solid rgba(249,115,22,0.2)', borderRadius: 6, fontSize: 13 }}>
+                    <Star size={12} style={{ color: COLORS.routeNew, flexShrink: 0 }} />
                     <span style={{ fontWeight: 600 }}>{g.name}</span>
                   </div>
                 ))}
