@@ -277,6 +277,30 @@ class WeightHistory(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
 
 
+class AppSetting(Base):
+    __tablename__ = "app_settings"
+
+    key = Column(String, primary_key=True)
+    value = Column(String, nullable=False)
+
+
+class FTPReview(Base):
+    __tablename__ = "ftp_reviews"
+
+    id = Column(Integer, primary_key=True)
+    activity_id = Column(Integer, index=True)
+    workout_id = Column(Integer, nullable=True)
+    ride_date = Column(DateTime)
+    title = Column(String, nullable=True)
+    blocks = Column(JSON)
+    rpe = Column(Integer, nullable=True)
+    excuse = Column(Boolean, default=False)
+    delta = Column(Integer, nullable=True)
+    reasons = Column(JSON, nullable=True)
+    status = Column(String, default="asked")   # asked | proposed | accepted | ignored | no_change
+    created_at = Column(DateTime, index=True)
+
+
 class WorkoutLibrary(Base):
     __tablename__ = "workout_library"
 

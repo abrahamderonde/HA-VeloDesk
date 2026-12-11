@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { BrowserRouter, Routes, Route, NavLink } from 'react-router-dom'
 import Dashboard from './pages/Dashboard'
 import Calendar from './pages/Calendar'
@@ -17,6 +17,7 @@ import {
   Map, Award, Bike, BarChart2, Menu, X, Library
 } from 'lucide-react'
 import './index.css'
+import FtpReviewPopup from './components/FtpReviewPopup'
 
 // Primary items shown in the mobile bottom nav (max 4, plus a "More" button)
 const PRIMARY_NAV = [
@@ -40,53 +41,13 @@ const NAV = [
 const MORE_NAV = NAV.filter(item => !PRIMARY_NAV.some(p => p.to === item.to))
 
 export default function App() {
-  const [cpNotif, setCpNotif] = useState(null) // {new_cp, user_ftp, difference}
   const [moreMenuOpen, setMoreMenuOpen] = useState(false)
-
-  useEffect(() => {
-    fetch('/trainiq/analytics/cp-changed')
-      .then(r => r.json())
-      .then(d => {
-        if (!d.changed) return
-        // Only show if user hasn't already seen this exact CP value
-        const seenCp = localStorage.getItem('cp_notif_seen')
-        if (seenCp && Math.abs(parseFloat(seenCp) - d.new_cp) <= 2) return
-        setCpNotif(d)
-      })
-      .catch(() => {})
-  }, [])
-
-  const acceptCp = async () => {
-    await fetch('/trainiq/analytics/accept-cp-as-ftp', { method: 'POST' })
-    localStorage.setItem('cp_notif_seen', String(cpNotif?.new_cp))
-    setCpNotif(null)
-  }
-  const dismissCp = async () => {
-    await fetch('/trainiq/analytics/dismiss-cp-notification', { method: 'POST' })
-    localStorage.setItem('cp_notif_seen', String(cpNotif?.new_cp))
-    setCpNotif(null)
-  }
 
   return (
     <BrowserRouter>
       <div className="app-shell">
 
-        {cpNotif && (
-          <div className="cp-notification-toast">
-            <div className="cp-toast-header">🔋 CP Updated</div>
-            <div className="cp-toast-body">
-              Your Critical Power estimate changed to <strong style={{ color: 'var(--text)' }}>{cpNotif.new_cp}W</strong>
-              {' '}({cpNotif.difference > 0 ? '+' : ''}{cpNotif.difference}W vs your FTP of {cpNotif.user_ftp}W).
-              <br /><br />
-              CP is auto-calculated from your rides. FTP is your manual input used for TSS and zones.
-              Do you want to copy this CP to your FTP?
-            </div>
-            <div className="cp-toast-actions">
-              <button onClick={acceptCp} className="cp-btn-primary">Yes, update FTP</button>
-              <button onClick={dismissCp} className="cp-btn-secondary">Keep current FTP</button>
-            </div>
-          </div>
-        )}
+        <FtpReviewPopup />
 
         <nav className="sidebar">
           <div className="sidebar-logo">

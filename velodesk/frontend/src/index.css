@@ -485,13 +485,15 @@ body {
 
 .mobile-more-link.active { color: var(--accent); background: rgba(249,115,22,0.1); }
 
-/* ── CP notification toast ── */
+/* ── FTP check popup ── */
 .cp-notification-toast {
   position: fixed;
   bottom: 76px;
   left: 12px;
   right: 12px;
   z-index: 1001;
+  max-height: calc(100vh - 100px);
+  overflow-y: auto;
   background: var(--card);
   border: 1px solid var(--border);
   border-left: 4px solid var(--accent);

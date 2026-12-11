@@ -27,6 +27,8 @@ Full documentation: [VeloDesk](./velodesk)
 
 🗺️ Chrome/Edge extension - NL Challenge Komoot overlay (Readme in own folder)
 
+⚡ FTP check after threshold rides (RPE + power data)
+
 📈 Eddington number
 
 🤖 AI Workout generation

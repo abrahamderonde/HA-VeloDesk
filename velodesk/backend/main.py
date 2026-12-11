@@ -24,7 +24,7 @@ from fastapi import UploadFile, File
 from .models.database import (
     init_db, get_db, Activity, TrainingMetrics, PowerCurve,
     FTPEstimate, PlannedWorkout, TrainingGoal, StravaToken,
-    VisitedGemeente, WorkoutLibrary, WorkoutLibraryIgnored,
+    VisitedGemeente, WorkoutLibrary, WorkoutLibraryIgnored, FTPHistory, FTPReview,
 )
 from .services.garmin_import_service import GarminImportService
 from .services.garmin_workout_library_service import GarminWorkoutLibraryService
@@ -38,6 +38,8 @@ from .services.training_science import (
 from .services.gemeente_service import GemeenteService
 from .services.ride_analysis import DEFAULT_W_PRIME, analyse_ride, compute_quick_stats
 from .services.mqtt_service import MqttService
+from .services import ftp_review
+from .services.activity_reconcile import find_real_ride, reconcile_synthetic
 from .mcp_server import mcp, attach_mcp
 
 logging.basicConfig(level=logging.INFO)
@@ -134,6 +136,7 @@ async def nightly_recalculate():
     from .models.database import AsyncSessionLocal
     async with AsyncSessionLocal() as db:
         await _auto_complete_commutes(db)
+        await reconcile_synthetic(db)
         await recalculate_pmc(db)
         await recalculate_power_curve_and_ftp(db)
 
@@ -246,7 +249,8 @@ async def run_garmin_sync(days: int) -> Dict[str, Any]:
             ftp=ftp,
         )
         result = await svc.import_recent(days=days)
-        if result.get("imported", 0) > 0:
+        replaced = await reconcile_synthetic(db)
+        if result.get("imported", 0) > 0 or replaced:
             await recalculate_pmc(db)
         return result
 
@@ -1002,7 +1006,8 @@ async def garmin_import_recent(background_tasks: BackgroundTasks):
             )
             result = await svc.import_recent(days=14)
             logger.info("Garmin recent import: %s", result)
-            if result.get("imported", 0) > 0:
+            replaced = await reconcile_synthetic(db)
+            if result.get("imported", 0) > 0 or replaced:
                 await recalculate_pmc(db)
             recovered = await _recover_missing_power(db, svc, days=14)
             if recovered:
@@ -1029,7 +1034,8 @@ async def garmin_import_history(
             )
             result = await svc.import_history(days=days)
             logger.info("Garmin history import: %s", result)
-            if result.get("imported", 0) > 0:
+            replaced = await reconcile_synthetic(db)
+            if result.get("imported", 0) > 0 or replaced:
                 await recalculate_pmc(db)
     background_tasks.add_task(_import)
     return {"status": f"History import started for last {days} days"}
@@ -1889,9 +1895,7 @@ async def get_ftp_estimate(db: AsyncSession = Depends(get_db)):
     )
     estimate = cp_result.scalar_one_or_none()
 
-    goal_result = await db.execute(select(TrainingGoal).order_by(TrainingGoal.id.desc()).limit(1))
-    goal = goal_result.scalar_one_or_none()
-    user_ftp = float(goal.current_ftp) if goal and goal.current_ftp else float(CONFIG.get("ftp_initial", 200))
+    user_ftp = await get_current_ftp(db)
 
     if not estimate:
         return {"ftp": user_ftp, "cp": None, "source": "manual", "r_squared": None}
@@ -1905,39 +1909,6 @@ async def get_ftp_estimate(db: AsyncSession = Depends(get_db)):
         "source": "cp3_model",
         "estimation_method": getattr(estimate, "estimation_method", "multi_point"),
     }
-
-
-@app.get("/trainiq/analytics/cp-changed")
-async def check_cp_changed(db: AsyncSession = Depends(get_db)):
-    """Check if CP has changed significantly since the user was last notified.
-    Returns the new CP and user FTP if a notification should be shown."""
-    cp_result = await db.execute(
-        select(FTPEstimate).order_by(FTPEstimate.estimated_at.desc()).limit(1)
-    )
-    cp_est = cp_result.scalar_one_or_none()
-    if not cp_est:
-        return {"changed": False}
-
-    goal_result = await db.execute(select(TrainingGoal).order_by(TrainingGoal.id.desc()).limit(1))
-    goal = goal_result.scalar_one_or_none()
-
-    user_ftp = (goal.current_ftp if goal and goal.current_ftp else CONFIG["ftp_initial"])
-    last_notified = getattr(goal, 'last_cp_notified', None) if goal else None
-    new_cp = round(cp_est.cp)
-
-    logger.info("cp-changed check: new_cp=%s last_notified=%s user_ftp=%s goal_id=%s",
-                new_cp, last_notified, user_ftp, goal.id if goal else None)
-
-    # Notify if CP changed by >2W since last notification
-    if last_notified is None or abs(new_cp - last_notified) > 2:
-        return {
-            "changed": True,
-            "new_cp": new_cp,
-            "user_ftp": round(user_ftp),
-            "difference": round(new_cp - user_ftp),
-            "estimated_at": cp_est.estimated_at.isoformat(),
-        }
-    return {"changed": False}
 
 
 @app.post("/trainiq/analytics/accept-cp-as-ftp")
@@ -1971,10 +1942,109 @@ async def accept_cp_as_ftp(db: AsyncSession = Depends(get_db)):
         goal = TrainingGoal()
         db.add(goal)
     goal.current_ftp = cp_est.cp
-    goal.last_cp_notified = cp_est.cp
 
     await db.commit()
     return {"status": "ok", "new_ftp": round(cp_est.cp), "effective_date": today.date().isoformat()}
+
+
+def _review_to_dict(review: FTPReview, current_ftp: float) -> Dict[str, Any]:
+    return {
+        "id": review.id,
+        "title": review.title,
+        "date": review.ride_date.date().isoformat(),
+        "blocks": review.blocks,
+        "status": review.status,
+        "delta": review.delta,
+        "reasons": review.reasons,
+        "ftp": round(current_ftp),
+        "new_ftp": round(current_ftp + (review.delta or 0)),
+    }
+
+
+@app.get("/trainiq/ftp-review/pending")
+async def get_pending_ftp_review(db: AsyncSession = Depends(get_db)) -> Dict[str, Any]:
+    if await ftp_review.get_step(db) <= 0:
+        return {"review": None}
+    ftp = await get_current_ftp(db)
+    review = await ftp_review.find_review(db, ftp)
+    return {"review": _review_to_dict(review, ftp) if review else None}
+
+
+@app.post("/trainiq/ftp-review/{review_id}/answer")
+async def answer_ftp_review(review_id: int, request: Request, db: AsyncSession = Depends(get_db)) -> Dict[str, Any]:
+    data = await request.json()
+    rpe = int(data.get("rpe") or 0)
+    if not 1 <= rpe <= 10:
+        raise HTTPException(status_code=400, detail="rpe must be between 1 and 10")
+    review = await db.get(FTPReview, review_id)
+    if not review or review.status != "asked":
+        raise HTTPException(status_code=404, detail="No open review")
+
+    excuse = bool(data.get("excuse"))
+    tsb = await ftp_review.get_tsb_before(db, review.ride_date)
+    proposal = ftp_review.propose(review.blocks, rpe, excuse, tsb, await ftp_review.get_step(db))
+    review.rpe = rpe
+    review.excuse = excuse
+    review.delta = proposal["delta"]
+    review.reasons = proposal["reasons"]
+    review.status = "proposed" if proposal["delta"] else "no_change"
+    await db.commit()
+    return _review_to_dict(review, await get_current_ftp(db))
+
+
+@app.post("/trainiq/ftp-review/{review_id}/decide")
+async def decide_ftp_review(review_id: int, request: Request, db: AsyncSession = Depends(get_db)) -> Dict[str, Any]:
+    data = await request.json()
+    review = await db.get(FTPReview, review_id)
+    if not review or review.status not in ftp_review.OPEN_STATUSES:
+        raise HTTPException(status_code=404, detail="No open review")
+
+    if not (data.get("accept") and review.status == "proposed" and review.delta):
+        review.status = "ignored"
+        await db.commit()
+        return {"status": "ignored"}
+
+    new_ftp = float(round(await get_current_ftp(db) + review.delta))
+    today = datetime.combine(datetime.now().date(), datetime.min.time())
+    existing = await db.execute(select(FTPHistory).where(FTPHistory.date == today))
+    entry = existing.scalar_one_or_none()
+    if entry:
+        entry.ftp = new_ftp
+        entry.source = "rpe_accepted"
+    else:
+        db.add(FTPHistory(date=today, ftp=new_ftp, source="rpe_accepted"))
+
+    goal_result = await db.execute(select(TrainingGoal).order_by(TrainingGoal.id.desc()).limit(1))
+    goal = goal_result.scalar_one_or_none()
+    if goal:
+        goal.current_ftp = new_ftp
+    review.status = "accepted"
+    await db.commit()
+    return {"status": "accepted", "new_ftp": round(new_ftp)}
+
+
+@app.get("/trainiq/ftp-review/settings")
+async def get_ftp_review_settings(db: AsyncSession = Depends(get_db)) -> Dict[str, int]:
+    return {"step": await ftp_review.get_step(db)}
+
+
+@app.put("/trainiq/ftp-review/settings")
+async def update_ftp_review_settings(request: Request, db: AsyncSession = Depends(get_db)) -> Dict[str, int]:
+    data = await request.json()
+    step = int(data.get("step", -1))
+    if not 0 <= step <= ftp_review.MAX_STEP:
+        raise HTTPException(status_code=400, detail=f"step must be between 0 and {ftp_review.MAX_STEP}")
+    return {"step": await ftp_review.set_step(db, step)}
+
+
+@app.get("/trainiq/debug/reconcile-synthetic")
+async def debug_reconcile_synthetic(
+    apply: bool = False, days: int = 3650, db: AsyncSession = Depends(get_db)
+) -> Dict[str, Any]:
+    changes = await reconcile_synthetic(db, days=days, apply=apply)
+    if apply and changes:
+        await recalculate_pmc(db)
+    return {"applied": apply, "count": len(changes), "changes": changes}
 
 
 @app.get("/trainiq/ftp-history")
@@ -2072,29 +2142,6 @@ async def delete_weight_history(entry_id: int, db: AsyncSession = Depends(get_db
     await db.delete(entry)
     await db.commit()
     return {"status": "deleted"}
-
-
-@app.post("/trainiq/analytics/dismiss-cp-notification")
-async def dismiss_cp_notification(db: AsyncSession = Depends(get_db)):
-    """User dismissed the CP notification — mark as seen without changing FTP."""
-    cp_result = await db.execute(
-        select(FTPEstimate).order_by(FTPEstimate.estimated_at.desc()).limit(1)
-    )
-    cp_est = cp_result.scalar_one_or_none()
-    if not cp_est:
-        return {"status": "ok"}
-
-    goal_result = await db.execute(select(TrainingGoal).order_by(TrainingGoal.id.desc()).limit(1))
-    goal = goal_result.scalar_one_or_none()
-    if goal:
-        goal.last_cp_notified = cp_est.cp
-        await db.commit()
-        logger.info("Dismissed CP notification: set last_cp_notified=%s on goal_id=%s", cp_est.cp, goal.id)
-    else:
-        logger.warning("Dismiss: no goal found to update")
-    return {"status": "dismissed"}
-
-
 
 
 @app.get("/trainiq/analytics/zones")
@@ -2744,7 +2791,23 @@ async def mark_workout(workout_id: int, request: Request, db: AsyncSession = Dep
     workout.actual_tss = actual_tss
     workout.actual_duration_minutes = actual_duration
 
-    if completed:
+    previous: Optional[Activity] = (
+        await db.get(Activity, workout.actual_activity_id) if workout.actual_activity_id else None
+    )
+    if previous and previous.synthetic:
+        await db.delete(previous)
+        workout.actual_activity_id = None
+        previous = None
+
+    real_ride: Optional[Activity] = (
+        previous or await find_real_ride(db, workout)
+    ) if completed and workout.workout_type != "commute" else None
+
+    if real_ride:
+        workout.actual_activity_id = real_ride.id
+        workout.actual_tss = real_ride.tss
+        workout.actual_duration_minutes = round((real_ride.moving_time or 0) / 60)
+    elif completed:
         # Create synthetic activity from planned workout
         tss = actual_tss or workout.target_tss or 50
         duration = (actual_duration or workout.target_duration_minutes or 60) * 60
@@ -2752,13 +2815,6 @@ async def mark_workout(workout_id: int, request: Request, db: AsyncSession = Dep
         # Back-calculate intensity_factor from TSS
         if_val = ((tss * ftp * 3600) / (duration * ftp * 100)) ** 0.5 if duration > 0 else 0.7
         avg_power = if_val * ftp
-
-        # Delete previous synthetic activity if re-marking
-        if workout.actual_activity_id:
-            old = await db.execute(select(Activity).where(Activity.id == workout.actual_activity_id))
-            old_act = old.scalar_one_or_none()
-            if old_act:
-                await db.delete(old_act)
 
         activity = Activity(
             strava_id=None,
@@ -2781,13 +2837,7 @@ async def mark_workout(workout_id: int, request: Request, db: AsyncSession = Dep
         await db.flush()
         workout.actual_activity_id = activity.id
         logger.info("Created synthetic activity for workout '%s' TSS=%.0f", workout.title, tss)
-
-    elif not completed and workout.actual_activity_id:
-        # Skipped — remove synthetic activity if it exists
-        old = await db.execute(select(Activity).where(Activity.id == workout.actual_activity_id))
-        old_act = old.scalar_one_or_none()
-        if old_act and old_act.synthetic:
-            await db.delete(old_act)
+    else:
         workout.actual_activity_id = None
 
     await db.commit()
@@ -2852,6 +2902,8 @@ async def toggle_activity_commute(activity_id: int, db: AsyncSession = Depends(g
         raise HTTPException(status_code=404, detail="Activity not found")
     activity.commute = not bool(activity.commute)
     await db.commit()
+    if await reconcile_synthetic(db):
+        await recalculate_pmc(db)
     return {"status": "ok", "commute": activity.commute}
 
 
@@ -3177,7 +3229,10 @@ async def get_current_ftp(db: AsyncSession) -> float:
     from .models.database import FTPHistory
 
     hist_result = await db.execute(
-        select(FTPHistory).order_by(FTPHistory.date.desc()).limit(1)
+        select(FTPHistory)
+        .where(FTPHistory.date <= datetime.now())
+        .order_by(FTPHistory.date.desc())
+        .limit(1)
     )
     hist = hist_result.scalar_one_or_none()
     if hist:
