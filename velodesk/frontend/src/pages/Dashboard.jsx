@@ -3,7 +3,7 @@ import { format, parseISO } from 'date-fns'
 import RideDetail, { QuickStats } from '../components/RideDetail'
 import {
   ComposedChart, Line, Bar, XAxis, YAxis, CartesianGrid,
-  Tooltip, Legend, ResponsiveContainer, ReferenceLine
+  Tooltip, Legend, DefaultLegendContent, ResponsiveContainer, ReferenceLine
 } from 'recharts'
 
 function StatTile({ label, value, unit, color, sub }) {
@@ -83,9 +83,6 @@ export default function Dashboard() {
   const tsbColor = latest
     ? latest.tsb > 5 ? '#22c55e' : latest.tsb < -20 ? '#ef4444' : '#f97316'
     : 'var(--muted)'
-  const tsbLabel = latest
-    ? latest.tsb > 5 ? 'Race ready' : latest.tsb < -20 ? 'Fatigued' : 'Training'
-    : '—'
 
   // Combine past + future into one chart dataset
   const todayStr = format(new Date(), 'yyyy-MM-dd')
@@ -148,7 +145,7 @@ export default function Dashboard() {
         <StatTile label="Fatigue (ATL)" value={latest?.atl?.toFixed(1)} unit=""
           color="#ef4444" sub="Acute Training Load" />
         <StatTile label="Form (TSB)" value={latest?.tsb?.toFixed(1)} unit=""
-          color={tsbColor} sub={tsbLabel} />
+          color={tsbColor} sub="Training Stress Balance" />
         <StatTile label="CP (auto)" value={ftp?.cp?.toFixed(0)} unit="W"
           color="var(--accent)" sub="Critical Power · nightly" />
         <StatTile label="FTP (manual)" value={ftp?.ftp?.toFixed(0)} unit="W"
@@ -175,7 +172,9 @@ export default function Dashboard() {
               <YAxis yAxisId="load" tick={{ fontSize: 11, fill: 'var(--muted)' }} width={36} />
               <YAxis yAxisId="tss" orientation="right" tick={{ fontSize: 11, fill: 'var(--muted)' }} width={36} />
               <Tooltip content={<CustomTooltip />} />
-              <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
+              <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }}
+                content={props => <DefaultLegendContent {...props}
+                  payload={props.payload?.filter(p => !String(p.dataKey).startsWith('future_'))} />} />
               <ReferenceLine yAxisId="load" y={0} stroke="var(--border)" />
               <ReferenceLine yAxisId="load" x={todayStr}
                 stroke="rgba(255,255,255,0.3)" strokeDasharray="4 2"

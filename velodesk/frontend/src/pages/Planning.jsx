@@ -256,10 +256,10 @@ export default function Planning() {
         body: JSON.stringify({ library_id: libraryId, date: libPickDate + 'T09:00:00', goal_id: activeGoal?.id }),
       })
       if (!res.ok) throw new Error(await res.text())
-      setStatus('Workout uit bibliotheek toegevoegd!')
+      setStatus('Workout added from the library!')
       await loadWorkouts()
     } catch (e) {
-      setStatus(`Fout: ${e.message}`)
+      setStatus(`Error: ${e.message}`)
     } finally {
       setAddingLibId(null)
     }
@@ -523,11 +523,11 @@ export default function Planning() {
             )}
           </div>
 
-          {/* Workout uit bibliotheek toevoegen */}
+          {/* Add a workout from the library */}
           <div className="card" style={{ marginBottom: 20 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer' }}
               onClick={() => setShowLibraryPanel(v => !v)}>
-              <div className="card-title" style={{ margin: 0 }}>📚 Kies workout uit bibliotheek</div>
+              <div className="card-title" style={{ margin: 0 }}>📚 Pick a workout from the library</div>
               <BookOpen size={16} style={{ color: 'var(--muted)' }} />
             </div>
 
@@ -544,7 +544,7 @@ export default function Planning() {
                   </select>
                   <select value={libFilterType} onChange={e => setLibFilterType(e.target.value)}
                     style={{ padding: '6px 10px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--surface2)', color: 'var(--text)', fontSize: 12 }}>
-                    <option value="">Alle types</option>
+                    <option value="">All types</option>
                     <option value="endurance">Endurance</option>
                     <option value="tempo">Tempo</option>
                     <option value="threshold">Threshold</option>
@@ -554,15 +554,15 @@ export default function Planning() {
                   </select>
                   <input value={libSearch} onChange={e => setLibSearch(e.target.value)}
                     onKeyDown={e => e.key === 'Enter' && loadLibrary()}
-                    placeholder="Zoek op naam…"
+                    placeholder="Search by name…"
                     style={{ flex: 1, minWidth: 140, padding: '6px 10px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--surface2)', color: 'var(--text)', fontSize: 12 }} />
-                  <button className="btn btn-ghost btn-sm" onClick={loadLibrary}>Zoeken</button>
+                  <button className="btn btn-ghost btn-sm" onClick={loadLibrary}>Search</button>
                 </div>
 
                 {libLoading ? (
-                  <div style={{ color: 'var(--muted)', fontSize: 13 }}>Laden…</div>
+                  <div style={{ color: 'var(--muted)', fontSize: 13 }}>Loading…</div>
                 ) : libraryItems.length === 0 ? (
-                  <div style={{ color: 'var(--muted)', fontSize: 13 }}>Geen workouts gevonden.</div>
+                  <div style={{ color: 'var(--muted)', fontSize: 13 }}>No workouts found.</div>
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 380, overflowY: 'auto' }}>
                     {libraryItems.map(w => (
@@ -573,7 +573,7 @@ export default function Planning() {
                             {expandedLibId === w.id ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                           </button>
                           <span style={{ fontSize: 10, padding: '2px 6px', borderRadius: 10, background: 'var(--bg)', color: 'var(--muted)', textTransform: 'uppercase' }}>
-                            {w.source}
+                            {w.source === 'overig' ? 'other' : w.source}
                           </span>
                           <span style={{ flex: 1 }}>{w.name}</span>
                           <span style={{ color: 'var(--muted)', fontSize: 11 }}>
@@ -582,7 +582,7 @@ export default function Planning() {
                           </span>
                           <button className="btn btn-ghost btn-sm" disabled={addingLibId === w.id}
                             onClick={() => addFromLibrary(w.id)}>
-                            {addingLibId === w.id ? 'Toevoegen…' : 'Voeg toe'}
+                            {addingLibId === w.id ? 'Adding…' : 'Add'}
                           </button>
                         </div>
                         {expandedLibId === w.id && (

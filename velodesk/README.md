@@ -14,7 +14,7 @@ Inspired by intervals.icu + Join.cc, fully under your own control.
 
 ## Features
 
-- **Garmin Connect sync** — nightly activity import with power, HR, cadence, altitude and GPS streams (Strava import is deprecated)
+- **Garmin Connect sync** — nightly activity import with power, HR, cadence, altitude and GPS streams
 - **Ride analysis** — quick stats (duration, TSS, kJ, VI, aerobic decoupling) in Calendar and Dashboard, plus a detail view with work per power zone, hourly EF trend, W' balance, auto-detected intervals and climbs
 - **Calendar view** — monthly overview of completed activities and planned workouts, including manual FTP/weight entry
 - **Performance Management Chart (PMC)** — CTL (fitness), ATL (fatigue), TSB (form) using the Banister impulse-response model, including a forward projection based on planned workouts
@@ -37,7 +37,7 @@ Inspired by intervals.icu + Join.cc, fully under your own control.
 
 1. In Home Assistant, go to **Settings → Apps → App Store**
 2. Click the three-dot menu → **Repositories**
-3. Add your repository URL (e.g. `https://github.com/abrahamderonde/HA-Strava-Training-Platform`)
+3. Add your repository URL (e.g. `https://github.com/abrahamderonde/HA-VeloDesk`)
 4. Find **VeloDesk** and click **Install**
 
 ### 2. Configure Garmin Connect (primary data source)
@@ -52,19 +52,11 @@ Use your regular Garmin Connect email and password. Login/token refresh is handl
 2. Create an API key
 3. Claude is used only for workout generation and goal summaries; all training science (PMC, power curve, FTP) is deterministic
 
-### 4. (Optional) Configure Strava — legacy import
-
-Strava's API now requires a paid subscription. Only needed if you want to import historical Strava data.
-
-1. Go to [strava.com/settings/api](https://www.strava.com/settings/api)
-2. Create an application with **Authorization Callback Domain** set to your HA hostname (e.g. `homeassistant.local`)
-3. Note your **Client ID** and **Client Secret**
-
-### 5. (Optional) Configure intervals.icu
+### 4. (Optional) Configure intervals.icu
 
 Fill in `intervals_api_key` and `intervals_athlete_id` if you want workouts synced to Garmin via intervals.icu instead of direct Garmin export.
 
-### 6. App Configuration
+### 5. App Configuration
 
 In the app **Configuration** tab in Home Assistant:
 
@@ -72,27 +64,25 @@ In the app **Configuration** tab in Home Assistant:
 garmin_email: "you@example.com"
 garmin_password: "your_garmin_password"
 anthropic_api_key: "sk-ant-..."
-strava_client_id: ""
-strava_client_secret: ""
 intervals_api_key: ""
 intervals_athlete_id: ""
 athlete_weight_kg: 70
 ftp_initial: 250
 ```
 
-### 7. Start and Connect
+### 6. Start and Connect
 
 1. Start the app
-2. Open **TrainIQ** in the HA sidebar
+2. Open **VeloDesk** in the HA sidebar
 3. Go to **Settings** → **Garmin Activity Import** → click **Import full year** (or **5-year history**) to pull in your history
 4. Activities then sync automatically every night at 1:00 AM
 
 > Large imports can take a while — power, HR, and GPS streams are all fetched.
 
-### 8. Municipality Map (Gemeenten / NL Challenge)
+### 7. Municipality Map (Gemeenten / NL Challenge)
 
 The municipality map loads Dutch municipal boundaries from [PDOK](https://www.pdok.nl) the first time you open that page; this is cached locally.
 
-After import: go to **NL Challenge** → **Re-scan** to detect which municipalities your rides have passed through.
+Municipalities are detected after each sync. To check all rides again, use **Settings → Repair & debug → Re-scan municipalities**.
 
 ---

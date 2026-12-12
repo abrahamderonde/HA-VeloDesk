@@ -208,17 +208,6 @@ class TrainingGoal(Base):
     last_cp_notified = Column(Float, nullable=True)   # last CP value user was notified about
 
 
-class StravaToken(Base):
-    __tablename__ = "strava_tokens"
-
-    id = Column(Integer, primary_key=True)
-    access_token = Column(String)
-    refresh_token = Column(String)
-    expires_at = Column(Integer)  # unix timestamp
-    athlete_id = Column(Integer)
-    athlete_name = Column(String)
-
-
 class GemeenteBoundary(Base):
     """CBS gemeente boundary polygons (downloaded once from PDOK)."""
     __tablename__ = "gemeente_boundaries"

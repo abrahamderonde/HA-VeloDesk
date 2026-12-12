@@ -20,7 +20,6 @@ export default function WorkoutLibrary() {
   const [loading, setLoading] = useState(true)
   const [syncing, setSyncing] = useState(false)
   const [syncMsg, setSyncMsg] = useState(null)
-  const [deduping, setDeduping] = useState(false)
   const [source, setSource] = useState('')
   const [workoutType, setWorkoutType] = useState('')
   const [q, setQ] = useState('')
@@ -46,25 +45,12 @@ export default function WorkoutLibrary() {
 
   const runSync = async () => {
     setSyncing(true)
-    setSyncMsg('Synchroniseren gestart…')
+    setSyncMsg('Starting sync…')
     try {
       await fetch('/trainiq/garmin/import-workout-library', { method: 'POST' })
-      setSyncMsg('Sync gestart — dit kan even duren, ververs de pagina straks')
-    } catch { setSyncMsg('Sync mislukt') }
+      setSyncMsg('Sync started — this can take a while, refresh the page later')
+    } catch { setSyncMsg('Sync failed') }
     setSyncing(false)
-  }
-
-  const runDedupe = async () => {
-    setDeduping(true)
-    try {
-      const res = await fetch('/trainiq/workout-library/dedupe', { method: 'POST' })
-      const d = await res.json()
-      setSyncMsg(d.duplicates_removed
-        ? `Removed ${d.duplicates_removed} duplicate(s): ${d.details.map(x => x.name).join(', ')}`
-        : 'No duplicates found')
-      load()
-    } catch { setSyncMsg('Duplicate scan failed') }
-    setDeduping(false)
   }
 
   const patch = async (id, body) => {
@@ -77,7 +63,7 @@ export default function WorkoutLibrary() {
   }
 
   const remove = async (id, name) => {
-    if (!confirm(`"${name}" verwijderen uit de bibliotheek?`)) return
+    if (!confirm(`Delete "${name}" from the library?`)) return
     await fetch(`/trainiq/workout-library/${id}`, { method: 'DELETE' })
     load()
   }
@@ -86,16 +72,13 @@ export default function WorkoutLibrary() {
     <div>
       <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
         <div>
-          <h1 className="page-title">Workout Bibliotheek</h1>
-          <p className="page-subtitle">Garmin cycling-workouts, gelabeld voor hergebruik in Planning</p>
+          <h1 className="page-title">Workout Library</h1>
+          <p className="page-subtitle">Garmin cycling workouts, labelled for reuse in Planning</p>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
-          <button className="btn btn-ghost btn-sm" onClick={runDedupe} disabled={deduping}>
-            {deduping ? 'Scanning…' : 'Scan duplicates'}
-          </button>
           <button className="btn btn-ghost btn-sm" onClick={runSync} disabled={syncing}>
             <RefreshCw size={13} className={syncing ? 'spin' : ''} />
-            {syncing ? 'Bezig…' : 'Sync met Garmin'}
+            {syncing ? 'Working…' : 'Sync with Garmin'}
           </button>
         </div>
       </div>
@@ -106,33 +89,33 @@ export default function WorkoutLibrary() {
         <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
           <select value={source} onChange={e => setSource(e.target.value)}
             style={{ padding: '6px 10px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--surface2)', color: 'var(--text)', fontSize: 13 }}>
-            <option value="">Alle bronnen</option>
+            <option value="">All sources</option>
             <option value="join">Join</option>
             <option value="trainiq">TrainIQ</option>
-            <option value="overig">Overig</option>
+            <option value="overig">Other</option>
           </select>
           <select value={workoutType} onChange={e => setWorkoutType(e.target.value)}
             style={{ padding: '6px 10px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--surface2)', color: 'var(--text)', fontSize: 13 }}>
-            <option value="">Alle types</option>
+            <option value="">All types</option>
             <option value="endurance">Endurance</option>
             <option value="tempo">Tempo</option>
             <option value="threshold">Threshold</option>
             <option value="vo2max">VO2max</option>
             <option value="recovery">Recovery</option>
             <option value="race">Race</option>
-            <option value="unclassified">Ongeclassificeerd</option>
+            <option value="unclassified">Unclassified</option>
           </select>
           <input value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => e.key === 'Enter' && load()}
-            placeholder="Zoek op naam…"
+            placeholder="Search by name…"
             style={{ flex: 1, minWidth: 160, padding: '6px 10px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--surface2)', color: 'var(--text)', fontSize: 13 }} />
-          <button className="btn btn-ghost btn-sm" onClick={load}>Zoeken</button>
+          <button className="btn btn-ghost btn-sm" onClick={load}>Search</button>
         </div>
       </div>
 
       {loading ? (
-        <div style={{ color: 'var(--muted)', padding: 20 }}>Laden…</div>
+        <div style={{ color: 'var(--muted)', padding: 20 }}>Loading…</div>
       ) : items.length === 0 ? (
-        <div className="empty-state">Geen workouts gevonden. Klik op "Sync met Garmin" om te importeren.</div>
+        <div className="empty-state">No workouts found. Click "Sync with Garmin" to import.</div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {items.map(w => (
@@ -146,14 +129,14 @@ export default function WorkoutLibrary() {
                   <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 4 }}>{w.name}</div>
                   <div style={{ fontSize: 12, color: 'var(--muted)' }}>
                     {w.estimated_duration_s ? `${Math.round(w.estimated_duration_s / 60)}min` : '—'}
-                    {' · '}gebruikt {w.times_used}x
+                    {' · '}used {w.times_used}x
                   </div>
                 </div>
                 <select value={w.source} onChange={e => patch(w.id, { source: e.target.value })}
                   style={{ padding: '4px 8px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--surface2)', color: 'var(--text)', fontSize: 12 }}>
                   <option value="join">Join</option>
                   <option value="trainiq">TrainIQ</option>
-                  <option value="overig">Overig</option>
+                  <option value="overig">Other</option>
                 </select>
                 <select value={w.workout_type || 'unclassified'} onChange={e => patch(w.id, { workout_type: e.target.value })}
                   style={{ padding: '4px 8px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--surface2)', color: 'var(--text)', fontSize: 12 }}>
@@ -163,7 +146,7 @@ export default function WorkoutLibrary() {
                   <option value="vo2max">VO2max</option>
                   <option value="recovery">Recovery</option>
                   <option value="race">Race</option>
-                  <option value="unclassified">Ongeclassificeerd</option>
+                  <option value="unclassified">Unclassified</option>
                 </select>
                 <StarRating value={w.rating} onChange={val => patch(w.id, { rating: val })} />
                 <button onClick={() => remove(w.id, w.name)}

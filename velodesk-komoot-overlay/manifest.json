@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "VeloDesk NL Challenge Overlay",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Overlays your visited Dutch municipalities (VeloDesk NL Challenge) on the Komoot map and highlights the gemeenten on your planned route.",
   "permissions": ["storage", "unlimitedStorage"],
   "host_permissions": ["https://*.komoot.com/*", "https://*.komoot.nl/*"],

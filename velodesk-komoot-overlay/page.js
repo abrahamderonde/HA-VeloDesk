@@ -10,11 +10,11 @@
     label: "velodesk-label",
   };
   const COLORS = {
-    routeNew: "#22c55e",
-    routeSeen: "#ef4444",
+    routeNew: "#f97316",
+    routeSeen: "#3b82f6",
     near: "#eab308",
-    visited: "#f97316",
-    open: "#3b82f6",
+    visited: "#25855a",
+    open: "#94a3b8",
   };
   const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [0.7, -0.7], [-0.7, 0.7], [-0.7, -0.7]];
   const PREFERRED = /\/tours\/\d+|routing|route|plan/i;
@@ -511,7 +511,7 @@
     panelEl.replaceChildren();
 
     const header = el("div", "display:flex;justify-content:space-between;align-items:center;gap:10px;cursor:pointer");
-    header.appendChild(el("strong", "color:#f97316", "VeloDesk NL Challenge"));
+    header.appendChild(el("strong", "color:#3fb27f", "VeloDesk NL Challenge"));
     header.appendChild(el("span", "color:#6b7280", collapsed ? "+" : "–"));
     header.addEventListener("click", () => {
       collapsed = !collapsed;
