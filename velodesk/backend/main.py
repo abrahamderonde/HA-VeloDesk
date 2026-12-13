@@ -28,7 +28,7 @@ from .models.database import (
 )
 from .services.garmin_import_service import GarminImportService
 from .services.garmin_workout_library_service import GarminWorkoutLibraryService
-from .services.garmin_import_service import GarminImportService
+from .services.garmin_service import GarminService
 from .services.ai_coach import AICoachService
 from .services.training_science import (
     calculate_pmc, fit_critical_power, build_power_curve,
