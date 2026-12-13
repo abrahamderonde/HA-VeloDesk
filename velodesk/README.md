@@ -25,7 +25,7 @@ Inspired by intervals.icu + Join.cc, fully under your own control.
 - **Training Goals & AI Planning** — Claude generates a phased training plan and detailed weekly workouts based on fitness, fatigue, and goal
 - **NL Challenge** — tracks Dutch municipalities visited by bike, including GPX route preview
 - **Eddington number** — progress tracking toward the next E value
-- **Garmin & intervals.icu export** — workouts as `.fit` files, direct Garmin Connect export, or via intervals.icu (which then syncs to Garmin)
+- **Garmin export** — workouts as `.fit` files or direct Garmin Connect export
 - **MCP server** — read-only Model Context Protocol endpoint at `http://<home-assistant-ip>:8088/mcp` so Claude (Desktop, Code or claude.ai connectors) can query PMC, FTP, power curve, activities (with search filters and downsampled streams), planned workouts, Eddington and municipalities
 - **Mobile UI** — bottom navigation and adapted layout below the 768px breakpoint
 
@@ -52,11 +52,7 @@ Use your regular Garmin Connect email and password. Login/token refresh is handl
 2. Create an API key
 3. Claude is used only for workout generation and goal summaries; all training science (PMC, power curve, FTP) is deterministic
 
-### 4. (Optional) Configure intervals.icu
-
-Fill in `intervals_api_key` and `intervals_athlete_id` if you want workouts synced to Garmin via intervals.icu instead of direct Garmin export.
-
-### 5. App Configuration
+### 4. App Configuration
 
 In the app **Configuration** tab in Home Assistant:
 
@@ -64,13 +60,11 @@ In the app **Configuration** tab in Home Assistant:
 garmin_email: "you@example.com"
 garmin_password: "your_garmin_password"
 anthropic_api_key: "sk-ant-..."
-intervals_api_key: ""
-intervals_athlete_id: ""
 athlete_weight_kg: 70
 ftp_initial: 250
 ```
 
-### 6. Start and Connect
+### 5. Start and Connect
 
 1. Start the app
 2. Open **VeloDesk** in the HA sidebar
@@ -79,7 +73,7 @@ ftp_initial: 250
 
 > Large imports can take a while — power, HR, and GPS streams are all fetched.
 
-### 7. Municipality Map (Gemeenten / NL Challenge)
+### 6. Municipality Map (Gemeenten / NL Challenge)
 
 The municipality map loads Dutch municipal boundaries from [PDOK](https://www.pdok.nl) the first time you open that page; this is cached locally.
 

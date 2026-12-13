@@ -638,12 +638,6 @@ export default function Planning() {
                             .fit
                           </button>
                         </a>
-                        <button className="btn btn-ghost btn-sm" title="Push to intervals.icu → Garmin"
-                          style={{ color: '#f97316' }}
-                          onClick={() => exportToIntervals(w.id)}>
-                          <Zap size={13} />
-                          icu
-                        </button>
                         <button className="btn btn-ghost btn-sm" onClick={() => exportToGarmin(w.id)}
                           title={w.exported_to_garmin ? 'Re-export to Garmin (replaces existing)' : 'Export to Garmin Connect'}
                           style={{ color: w.exported_to_garmin ? '#22c55e' : undefined }}>
