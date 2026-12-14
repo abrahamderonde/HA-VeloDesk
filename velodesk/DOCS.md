@@ -202,6 +202,23 @@ Set the step size (default 3 W, 0 turns it off) under **Settings → Critical Po
 
 ---
 
+## 13. Training Plan
+
+**Coach notes** are saved per goal and passed to **Generate Plan**, for example last year's result, how the build-up went and what to change. They take priority over the generic planning rules.
+
+**Edit plan** opens the whole plan as text, one week per line:
+
+```
+2027-01-04 | Base  | 8   | 420 | Endurance, one cadence session
+2027-01-11 | Build | 9.5 | 500 | First threshold block
+```
+
+The columns are week date, phase (`Base`, `Build`, `Peak`, `Taper`), hours, TSS and focus. Any date is moved to the Monday of its week, and lines starting with `#` are skipped. Saving does not use AI. **Generate Plan** replaces the plan, including manual edits.
+
+The weekly planner uses the phase, hours, TSS and focus of the matching week.
+
+---
+
 ## Troubleshooting
 
 **Port already in use**  

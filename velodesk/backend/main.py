@@ -30,6 +30,7 @@ from .services.garmin_import_service import GarminImportService
 from .services.garmin_workout_library_service import GarminWorkoutLibraryService
 from .services.garmin_service import GarminService
 from .services.ai_coach import AICoachService
+from .services.global_plan import parse_plan_text
 from .services.training_science import (
     calculate_pmc, fit_critical_power, build_power_curve,
     merge_power_curves, POWER_CURVE_DURATIONS, get_power_zones,
@@ -2375,6 +2376,7 @@ async def get_goals(db: AsyncSession = Depends(get_db)):
             "event_distance_km": g.event_distance_km,
             "event_elevation_m": g.event_elevation_m,
             "goal_description": g.goal_description,
+            "coach_notes": g.coach_notes,
             "active": _is_goal_active(g),
             "ai_plan_summary": g.ai_plan_summary,
             "weekly_hours": g.weekly_hours,
@@ -2420,6 +2422,32 @@ async def create_goal(request: Request, db: AsyncSession = Depends(get_db)):
             await db.commit()
 
     return {"id": goal.id, "status": "created"}
+
+
+@app.patch("/trainiq/goals/{goal_id}/notes")
+async def update_coach_notes(goal_id: int, request: Request, db: AsyncSession = Depends(get_db)) -> Dict[str, str]:
+    data: Dict[str, Any] = await request.json()
+    goal: Optional[TrainingGoal] = await _find_goal(db, goal_id)
+    if not goal:
+        raise HTTPException(status_code=404, detail="Goal not found")
+    goal.coach_notes = str(data.get("coach_notes") or "").strip()
+    await db.commit()
+    return {"status": "ok"}
+
+
+@app.put("/trainiq/goals/{goal_id}/global-plan")
+async def save_global_plan(goal_id: int, request: Request, db: AsyncSession = Depends(get_db)) -> Dict[str, Any]:
+    data: Dict[str, Any] = await request.json()
+    goal: Optional[TrainingGoal] = await _find_goal(db, goal_id)
+    if not goal:
+        raise HTTPException(status_code=404, detail="Goal not found")
+    try:
+        plan: Dict[str, Any] = parse_plan_text(str(data.get("text") or ""))
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error))
+    goal.global_plan = plan
+    await db.commit()
+    return plan
 
 
 @app.patch("/trainiq/goals/ftp")
@@ -2469,6 +2497,8 @@ async def generate_global_plan(request: Request, db: AsyncSession = Depends(get_
     # Update weekly_hours if provided
     if "weekly_hours" in data:
         goal.weekly_hours = data["weekly_hours"]
+    if "coach_notes" in data:
+        goal.coach_notes = str(data["coach_notes"] or "").strip()
 
     ftp = await get_current_ftp(db)
     result = await db.execute(
@@ -2551,13 +2581,17 @@ async def generate_week(request: Request, db: AsyncSession = Depends(get_db)):
     recent_dicts = [_activity_to_dict(a) for a in recent]
 
     # Find matching week in global plan
-    global_plan_week = None
-    if goal.global_plan:
-        for phase in goal.global_plan.get("phases", []):
-            for week in phase.get("weeks", []):
-                if week.get("week_start") == week_start.strftime("%Y-%m-%d"):
-                    global_plan_week = week
-                    break
+    global_plan_week: Optional[Dict[str, Any]] = None
+    target_monday: date = week_start.date() - timedelta(days=week_start.weekday())
+    for phase in (goal.global_plan or {}).get("phases", []):
+        for week in phase.get("weeks", []):
+            try:
+                start: date = date.fromisoformat(str(week.get("week_start", ""))[:10])
+            except ValueError:
+                continue
+            if start - timedelta(days=start.weekday()) == target_monday:
+                global_plan_week = week
+                break
 
     few_shot_examples = await _select_few_shot_workouts(db, day_settings, ftp)
 

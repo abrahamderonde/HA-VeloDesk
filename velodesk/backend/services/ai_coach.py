@@ -91,8 +91,9 @@ class AICoachService:
 
         # Build week list
         week_starts = []
+        monday: datetime = datetime.now() - timedelta(days=datetime.now().weekday())
         for i in range(weeks_to_event):
-            week_starts.append((datetime.now() + timedelta(weeks=i)).strftime("%Y-%m-%d"))
+            week_starts.append((monday + timedelta(weeks=i)).strftime("%Y-%m-%d"))
 
         recent_summary = ""
         if actual_last_weeks:
@@ -114,6 +115,9 @@ class AICoachService:
 - Elevation: {goal.event_elevation_m or "unknown"}m
 - Athlete goal: {goal.goal_description}
 
+## Coach notes from the athlete
+{goal.coach_notes or "None"}
+
 ## Recent Actual Training
 {recent_summary if recent_summary else "No recent data"}
 
@@ -127,6 +131,7 @@ class AICoachService:
 - TSS = hours × IF² × 100, typical IF: endurance 0.65, threshold 0.85
 - Keep descriptions to one concrete sentence per week (what to focus on, not generic advice)
 - If recent training was below target, extend base phase slightly
+- The coach notes take priority over the generic rules above
 
 Respond ONLY with valid JSON:
 {GLOBAL_PLAN_SCHEMA}"""
@@ -134,7 +139,7 @@ Respond ONLY with valid JSON:
         try:
             message = self.client.messages.create(
                 model="claude-sonnet-4-6",
-                max_tokens=4000,
+                max_tokens=8000,
                 messages=[{"role": "user", "content": prompt}],
             )
             text = message.content[0].text.strip()
@@ -213,6 +218,9 @@ Respond ONLY with valid JSON:
         today = date_type.today()
         weeks_to_event = max(0, (event_date.toordinal() - today.toordinal()) // 7)
         phase = ("Base" if weeks_to_event > 8 else "Build" if weeks_to_event > 4 else "Peak" if weeks_to_event > 1 else "Taper")
+        planned_phase = (global_plan_week or {}).get("phase")
+        if planned_phase in ("Base", "Build", "Peak", "Taper"):
+            phase = planned_phase
         phase_dist = {"Base":"80% Z1-Z2 · 10% Z3 · 10% Z4","Build":"70% Z1-Z2 · 15% Z3-Z4 · 15% Z4-Z5","Peak":"65% Z1-Z2 · 20% Z3-Z4 · 15% Z5+","Taper":"80% Z1-Z2 · 20% Z3-Z4 · no Z5+"}[phase]
         tsb_rule = ("RECOVERY — Z1-Z2 only, no intervals" if current_tsb < -25 else "FATIGUED — max one quality session" if current_tsb < -10 else "BALANCED — follow phase" if current_tsb < 5 else "FRESH — one quality session ok")
 

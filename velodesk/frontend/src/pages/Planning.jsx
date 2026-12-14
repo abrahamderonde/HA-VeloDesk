@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { addDays, startOfWeek, format, parseISO, addWeeks } from 'date-fns'
 import { ChevronLeft, ChevronRight, RefreshCw, Zap, Download, BookOpen, ChevronDown, ChevronUp } from 'lucide-react'
 import WorkoutProfileChart from '../components/WorkoutProfileChart'
+import GoalPlanEditor from '../components/GoalPlanEditor'
 import {
   BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid,
   Tooltip, ResponsiveContainer, Legend
@@ -28,6 +29,7 @@ export default function Planning() {
   const [status, setStatus] = useState(null)
   const [showGoalForm, setShowGoalForm] = useState(false)
   const [weeklyHours, setWeeklyHours] = useState(8)
+  const [coachNotes, setCoachNotes] = useState('')
   const [ftpTestDue, setFtpTestDue] = useState(null)
   const [schedulingFtpTest, setSchedulingFtpTest] = useState(false)
   const [newGoal, setNewGoal] = useState({
@@ -95,6 +97,7 @@ export default function Planning() {
     if (active) {
       setActiveGoal(active)
       setWeeklyHours(active.weekly_hours || 8)
+      setCoachNotes(active.coach_notes || '')
       // Initialize day settings from last week or defaults
       if (!daySettings) {
         initDaySettings(active.last_week_settings)
@@ -148,13 +151,14 @@ export default function Planning() {
 
   const generateGlobalPlan = async () => {
     if (!activeGoal) return
+    if (activeGoal.global_plan && !window.confirm('Replace the current plan? Manual edits will be lost.')) return
     setGeneratingGlobal(true)
     setStatus('Generating training plan...')
     try {
       const res = await fetch('/trainiq/planning/generate-global-plan', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ goal_id: activeGoal.id, weekly_hours: weeklyHours })
+        body: JSON.stringify({ goal_id: activeGoal.id, weekly_hours: weeklyHours, coach_notes: coachNotes })
       })
       if (!res.ok) throw new Error(await res.text())
       setStatus('Global plan generated!')
@@ -381,6 +385,9 @@ export default function Planning() {
                 {activeGoal.ai_plan_summary}
               </div>
             )}
+
+            <GoalPlanEditor key={activeGoal.id} goal={activeGoal} notes={coachNotes}
+              onNotesChange={setCoachNotes} onSaved={loadGoals} />
 
             {/* Global plan chart */}
             {globalChartData.length > 0 && (
