@@ -22,7 +22,7 @@ Inspired by intervals.icu + Join.cc, fully under your own control.
 - **FTP Estimation** — 3-parameter Critical Power model (Morton, 1996): P(t) = W'/t + CP + (Pmax−CP)·e^(−t/τ), FTP = CP; kept separate from the manually-set FTP
 - **FTP Check** — after planned threshold/sweetspot rides, rate the blocks (RPE) and get a proposal to raise, keep or lower FTP
 - **TSS Calculation** — Power-based TSS with NP/IF (only when the power data is usable); hrTSS when power is missing or faulty; duration/sport estimate when neither exists
-- **Training Goals & AI Planning** — Claude generates a phased training plan and detailed weekly workouts based on fitness, fatigue, and goal
+- **Training Goals & AI Planning** — Claude generates a phased training plan and detailed weekly workouts based on fitness, fatigue, goal and your own coach notes; the whole plan can be edited as text
 - **NL Challenge** — tracks Dutch municipalities visited by bike, including GPX route preview
 - **Eddington number** — progress tracking toward the next E value
 - **Garmin export** — workouts as `.fit` files or direct Garmin Connect export

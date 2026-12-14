@@ -56,6 +56,7 @@ async def init_db():
             "ALTER TABLE training_goals ADD COLUMN global_plan_generated_at DATETIME",
             "ALTER TABLE training_goals ADD COLUMN last_week_settings JSON",
             "ALTER TABLE training_goals ADD COLUMN last_cp_notified FLOAT",
+            "ALTER TABLE training_goals ADD COLUMN coach_notes TEXT",
             "ALTER TABLE activities ADD COLUMN commute BOOLEAN DEFAULT 0",
             "ALTER TABLE activities ADD COLUMN trainer BOOLEAN DEFAULT 0",
             "ALTER TABLE activities ADD COLUMN synthetic BOOLEAN DEFAULT 0",
@@ -197,6 +198,7 @@ class TrainingGoal(Base):
     event_distance_km = Column(Float, nullable=True)
     event_elevation_m = Column(Float, nullable=True)
     goal_description = Column(Text)
+    coach_notes = Column(Text, nullable=True)
     current_ftp = Column(Float)
     current_ctl = Column(Float)
     active = Column(Boolean, default=True)
