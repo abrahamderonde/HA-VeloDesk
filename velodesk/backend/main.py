@@ -40,6 +40,7 @@ from .services.gemeente_service import GemeenteService
 from .services.ride_analysis import DEFAULT_W_PRIME, analyse_ride, compute_quick_stats
 from .services.mqtt_service import MqttService
 from .services import ftp_review
+from .services.hr_load import estimate_hr_load, set_threshold_hr
 from .services.activity_reconcile import find_real_ride, reconcile_synthetic
 from .mcp_server import mcp, attach_mcp
 
@@ -61,6 +62,7 @@ def load_config():
         "ftp_initial": int(os.getenv("FTP_INITIAL", "200")),
     }
 CONFIG = load_config()
+set_threshold_hr(CONFIG.get("threshold_hr"))
 scheduler = AsyncIOScheduler()
 
 
@@ -210,6 +212,7 @@ async def _recover_missing_power(db: AsyncSession, svc: GarminImportService, day
         .where(Activity.strava_id < 0)
         .where(Activity.average_watts.is_(None))
         .where(Activity.start_date >= cutoff)
+        .where(or_(Activity.tss_source.is_(None), Activity.tss_source.not_in(["manual", "rpe"])))
     )
     activities = result.scalars().all()
 
@@ -906,7 +909,7 @@ async def garmin_recalculate_tss(background_tasks: BackgroundTasks):
     async def _recalc():
         from .models.database import AsyncSessionLocal
         from .services.garmin_import_service import GarminImportService
-        from .services.training_science import calculate_normalized_power, estimate_tss_from_hr
+        from .services.training_science import calculate_normalized_power
 
         async with AsyncSessionLocal() as db:
             current_ftp = await get_current_ftp(db)  # only used for GarminImportService init
@@ -922,7 +925,9 @@ async def garmin_recalculate_tss(background_tasks: BackgroundTasks):
                 return
 
             result = await db.execute(
-                select(Activity).where(Activity.strava_id < 0)
+                select(Activity)
+                .where(Activity.strava_id < 0)
+                .where(or_(Activity.tss_source.is_(None), Activity.tss_source.not_in(["manual", "rpe"])))
             )
             activities = result.scalars().all()
             total = len(activities)
@@ -952,13 +957,7 @@ async def garmin_recalculate_tss(background_tasks: BackgroundTasks):
                             a.power_stream = power_stream
                         updated += 1
                     elif a.average_heartrate and a.elapsed_time:
-                        new_tss = estimate_tss_from_hr(
-                            a.elapsed_time, a.average_heartrate,
-                            a.max_heartrate or CONFIG.get("max_hr", 185),
-                            a.sport_type,
-                            rest_hr=CONFIG.get("rest_hr", 50),
-                        )
-                        a.tss = round(min(new_tss, 500), 1)
+                        a.tss, a.if_ = await estimate_hr_load(db, a.elapsed_time, a.average_heartrate)
                         a.tss_source = "hr"
                         updated += 1
 
@@ -2927,6 +2926,62 @@ async def set_activity_rpe(activity_id: int, request: Request, db: AsyncSession 
     await recalculate_pmc(db)
 
     return {"status": "ok", "rpe": rpe, "tss": new_tss}
+
+
+@app.post("/trainiq/activities/{activity_id}/set-load")
+async def set_activity_load(activity_id: int, request: Request, db: AsyncSession = Depends(get_db)):
+    from .services.training_science import estimate_tss_from_rpe, estimate_tss_no_data
+
+    data: Dict[str, Any] = await request.json()
+    result = await db.execute(select(Activity).where(Activity.id == activity_id))
+    activity = result.scalar_one_or_none()
+    if not activity:
+        raise HTTPException(status_code=404, detail="Activity not found")
+
+    duration: int = int(activity.elapsed_time or 0)
+    hours: float = duration / 3600
+    tss: Optional[float] = data.get("tss")
+    intensity: Optional[float] = data.get("if")
+
+    if tss is not None:
+        tss = float(tss)
+        if not 0 <= tss <= 1000:
+            raise HTTPException(status_code=400, detail="tss must be between 0 and 1000")
+        intensity = round((tss / (hours * 100)) ** 0.5, 3) if hours else None
+        source = "manual"
+    elif intensity is not None:
+        intensity = float(intensity)
+        if not 0.2 <= intensity <= 1.3:
+            raise HTTPException(status_code=400, detail="if must be between 0.2 and 1.3")
+        tss = round(hours * intensity ** 2 * 100, 1)
+        source = "manual"
+    else:
+        ftp: float = await get_ftp_at_date(db, activity.start_date)
+        watts: Optional[float] = (activity.np or activity.average_watts) if (activity.average_watts or 0) > 50 else None
+        if watts and ftp:
+            intensity = round(watts / ftp, 3)
+            tss = round(min(hours * intensity ** 2 * 100, 500), 1)
+            source = "power" if activity.np else "power_avg"
+        elif activity.average_heartrate:
+            tss, intensity = await estimate_hr_load(db, duration, activity.average_heartrate)
+            source = "hr"
+        elif activity.rpe:
+            tss = estimate_tss_from_rpe(duration, activity.rpe)
+            source = "rpe"
+        else:
+            tss = round(estimate_tss_no_data(duration, activity.sport_type), 1)
+            source = "estimate"
+
+    activity.tss = tss
+    activity.if_ = intensity
+    activity.tss_source = source
+    await db.execute(
+        update(PlannedWorkout).where(PlannedWorkout.actual_activity_id == activity.id).values(actual_tss=tss)
+    )
+    await db.commit()
+    await recalculate_pmc(db)
+
+    return {"status": "ok", "tss": tss, "if": intensity, "tss_source": source}
 
 
 @app.post("/trainiq/activities/{activity_id}/toggle-commute")

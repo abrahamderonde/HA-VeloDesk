@@ -41,6 +41,7 @@ garmin_password: "your_garmin_password"
 anthropic_api_key: "sk-ant-..."
 athlete_weight_kg: 70
 ftp_initial: 250
+threshold_hr: 178
 ```
 
 | Field | Description |
@@ -50,6 +51,7 @@ ftp_initial: 250
 | `anthropic_api_key` | From console.anthropic.com |
 | `athlete_weight_kg` | Used for W/kg calculations |
 | `ftp_initial` | Starting FTP (watts) before auto-estimation kicks in |
+| `threshold_hr` | Threshold heart rate, only used for heart-rate TSS while there are too few rides with power |
 
 ---
 
@@ -58,8 +60,12 @@ ftp_initial: 250
 For every imported activity VeloDesk uses the first available source:
 
 1. **Power** – Normalized Power from the TCX power stream, only if at least 50% of the samples are above 0 W
-2. **Heart rate** – hrTSS, used when power is missing or unusable (e.g. a power meter failure)
+2. **Heart rate** – used when power is missing or unusable (e.g. a power meter failure). IF is predicted from average heart rate with a linear fit on your own rides with power (NP / FTP on the ride date), separately for rides under and over 3 hours. With fewer than 8 suitable rides, `threshold_hr` is used instead (resting heart rate 50)
 3. **Estimate** – based on sport type and duration, when neither is available
+
+**Manual correction:** in the Calendar, **Edit TSS** sets TSS or IF for a ride. **Automatic** returns it to the calculated value. **Set RPE** is available for every ride without power. Manual and RPE values are kept by *Recalculate TSS* and power backfill.
+
+Keeping your FTP up to date makes the heart rate estimate more accurate.
 
 **Planned workouts and real rides:** marking a planned workout as done links the Garmin ride of that day (similar duration, not a commute) and uses its TSS; typed TSS and duration are ignored in that case. Without a matching ride a synthetic activity is created, which is replaced once the real ride is synced. Synthetic commutes are replaced when a ride labelled as commute exists on that day.
 

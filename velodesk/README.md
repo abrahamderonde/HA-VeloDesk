@@ -21,7 +21,7 @@ Inspired by intervals.icu + Join.cc, fully under your own control.
 - **Power Curve** — Mean Maximal Power across all standard durations from last 60 days, with durability filters (fresh, after 1000 kJ, after 2000 kJ of work)
 - **FTP Estimation** — 3-parameter Critical Power model (Morton, 1996): P(t) = W'/t + CP + (Pmax−CP)·e^(−t/τ), FTP = CP; kept separate from the manually-set FTP
 - **FTP Check** — after planned threshold/sweetspot rides, rate the blocks (RPE) and get a proposal to raise, keep or lower FTP
-- **TSS Calculation** — Power-based TSS with NP/IF (only when the power data is usable); hrTSS when power is missing or faulty; duration/sport estimate when neither exists
+- **TSS Calculation** — Power-based TSS with NP/IF (only when the power data is usable); heart-rate TSS fitted on your own power rides when power is missing or faulty; manual TSS/IF or RPE override; duration/sport estimate when neither exists
 - **Training Goals & AI Planning** — Claude generates a phased training plan and detailed weekly workouts based on fitness, fatigue, goal and your own coach notes; the whole plan can be edited as text
 - **NL Challenge** — tracks Dutch municipalities visited by bike, including GPX route preview
 - **Eddington number** — progress tracking toward the next E value
@@ -62,6 +62,7 @@ garmin_password: "your_garmin_password"
 anthropic_api_key: "sk-ant-..."
 athlete_weight_kg: 70
 ftp_initial: 250
+threshold_hr: 178
 ```
 
 ### 5. Start and Connect

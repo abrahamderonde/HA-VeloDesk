@@ -31,10 +31,10 @@ from ..models.database import Activity, FTPHistory, TrainingMetrics
 from .training_science import (
     calculate_tss_from_power,
     calculate_pmc,
-    estimate_tss_from_hr,
     estimate_tss_no_data,
     calculate_normalized_power,
 )
+from .hr_load import estimate_hr_load
 
 logger = logging.getLogger(__name__)
 
@@ -42,7 +42,6 @@ TOKEN_PATH = Path("/config/strava_training/garmin_tokens")
 
 MIN_POWER_COVERAGE: float = 0.5
 MAX_TSS: float = 500.0
-DEFAULT_MAX_HR: float = 185.0
 
 # Map Garmin activity type keys → Strava-style sport types used in the app
 SPORT_TYPE_MAP = {
@@ -295,12 +294,11 @@ class GarminImportService:
             logger.debug("FTP history lookup failed, using current FTP: %s", e)
         return float(self.ftp) if self.ftp else 200.0
 
-    def _compute_tss(
+    async def _compute_tss(
         self,
         power_stream: Optional[List[float]],
         avg_power: Optional[float],
         avg_hr: Optional[float],
-        max_hr: Optional[float],
         elapsed: int,
         ftp: float,
         sport_type: str,
@@ -321,8 +319,8 @@ class GarminImportService:
             return round(min(tss, MAX_TSS), 1), "power" if power_stream else "power_avg"
 
         if avg_hr and avg_hr > 0:
-            hr_tss: float = estimate_tss_from_hr(elapsed, avg_hr, max_hr or DEFAULT_MAX_HR, sport_type)
-            return round(min(hr_tss, MAX_TSS), 1), "hr"
+            hr_tss, _ = await estimate_hr_load(self.db, elapsed, avg_hr)
+            return hr_tss, "hr"
 
         return round(min(estimate_tss_no_data(elapsed, sport_type), MAX_TSS), 1), "estimate"
 
@@ -375,11 +373,10 @@ class GarminImportService:
         elapsed: int = int(parsed.get("elapsed_time") or 0)
         avg_p: Optional[float] = float(parsed.get("average_watts") or 0) or None
         avg_hr: Optional[float] = float(parsed.get("average_heartrate") or 0) or None
-        max_hr: Optional[float] = float(parsed.get("max_heartrate") or 0) or None
         ftp: float = await self._get_ftp_at_date(parsed["start_date"])
 
-        tss, source = self._compute_tss(
-            power_stream, avg_p, avg_hr, max_hr, elapsed, ftp, parsed["sport_type"]
+        tss, source = await self._compute_tss(
+            power_stream, avg_p, avg_hr, elapsed, ftp, parsed["sport_type"]
         )
         power_used: bool = source in ("power", "power_avg")
         if not power_used:
