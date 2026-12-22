@@ -85,6 +85,50 @@ function RpePanel({ activity, onDone }) {
   )
 }
 
+function LoadPanel({ activity, onDone }) {
+  const [open, setOpen] = useState(false)
+  const [mode, setMode] = useState('tss')
+  const [value, setValue] = useState('')
+  const [error, setError] = useState(null)
+  const manual = activity.tss_source === 'manual'
+  const button = { background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 4,
+                   padding: '3px 8px', cursor: 'pointer', fontSize: 11, color: 'var(--muted)' }
+
+  const save = async (body) => {
+    setError(null)
+    const res = await fetch(`/trainiq/activities/${activity.id}/set-load`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+    if (res.ok) { setOpen(false); setValue(''); onDone() }
+    else setError((await res.json().catch(() => ({}))).detail || `Server returned ${res.status}`)
+  }
+
+  if (!open) {
+    return (
+      <button onClick={() => setOpen(true)} style={button}>
+        ✏️ {manual ? 'Manual TSS ✓' : 'Edit TSS'}
+      </button>
+    )
+  }
+
+  return (
+    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', width: '100%' }}>
+      <select value={mode} onChange={e => setMode(e.target.value)} style={button}>
+        <option value="tss">TSS</option>
+        <option value="if">IF</option>
+      </select>
+      <input type="number" step={mode === 'if' ? '0.01' : '1'} value={value}
+        onChange={e => setValue(e.target.value)} style={{ ...button, width: 80 }} />
+      <button disabled={!value} onClick={() => save({ [mode]: parseFloat(value) })} style={button}>Save</button>
+      <button onClick={() => save({})} style={button}>Automatic</button>
+      <button onClick={() => setOpen(false)} style={button}>Cancel</button>
+      {error && <span style={{ fontSize: 11, color: '#ef4444' }}>{error}</span>}
+    </div>
+  )
+}
+
 function MarkPanel({ workout, onDone }) {
   const [tss, setTss] = useState(String(workout.actual_tss || workout.target_tss || ''))
   const [dur, setDur] = useState(String(workout.actual_duration_minutes || workout.target_duration_minutes || ''))
@@ -596,9 +640,10 @@ export default function Calendar() {
                     )}
                     {/* Action buttons */}
                     <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
-                      {!a.average_watts && !a.average_heartrate && (
+                      {!a.average_watts && (
                         <RpePanel activity={a} onDone={refresh} />
                       )}
+                      {!a.synthetic && <LoadPanel activity={a} onDone={refresh} />}
                       <button
                         onClick={async () => {
                           await fetch(`/trainiq/activities/${a.id}/toggle-commute`, { method: 'POST' })
